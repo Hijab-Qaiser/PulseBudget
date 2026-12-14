@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { CircleAlert, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { cx } from '../../lib/cx';
 import { ApiError } from '../../api/client';
+import { TONE_BG, TONE_TEXT, type Tone } from '../../lib/tones';
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cx('skeleton', className)} aria-hidden />;
@@ -9,31 +10,30 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function SkeletonRows({ rows = 4, className }: { rows?: number; className?: string }) {
   return (
-    <div className={cx('space-y-2.5', className)} role="status" aria-label="Loading">
+    <div className={cx('space-y-2', className)} role="status" aria-label="Loading">
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-9 w-full" />
+        <Skeleton key={i} className="h-8 w-full" />
       ))}
     </div>
   );
 }
 
 interface EmptyStateProps {
-  icon: LucideIcon;
+  /** @deprecated Empty states are plain words; the icon is not drawn. */
+  icon?: LucideIcon;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
   className?: string;
 }
 
-export function EmptyState({ icon: Icon, title, children, action, className }: EmptyStateProps) {
+/** Nothing to show yet: one line saying so, and the way forward if there is one. */
+export function EmptyState({ title, children, action, className }: EmptyStateProps) {
   return (
-    <div className={cx('flex flex-col items-center justify-center rounded-tile border border-dashed border-line px-6 py-8 text-center', className)}>
-      <span className="mb-3 grid size-10 place-items-center rounded-xl border border-line bg-card text-muted shadow-card" aria-hidden>
-        <Icon className="size-[18px]" strokeWidth={2} />
-      </span>
-      <p className="text-sm font-semibold text-plum">{title}</p>
-      {children && <div className="mt-1 max-w-sm text-[13px] leading-relaxed text-muted">{children}</div>}
-      {action && <div className="mt-4">{action}</div>}
+    <div className={cx('flex flex-col items-center justify-center px-6 py-8 text-center', className)}>
+      <p className="text-[14px] font-medium text-ink">{title}</p>
+      {children && <div className="mt-1 max-w-sm text-[13.5px] leading-relaxed text-muted">{children}</div>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }
@@ -47,24 +47,22 @@ export function ErrorState({ error, title = 'Something went wrong', action, clas
   const api = error instanceof ApiError ? error : null;
   const message = api?.message ?? (error instanceof Error ? error.message : String(error));
   return (
-    <div role="alert" className={cx('flex items-start gap-3 rounded-tile border border-rose/20 bg-rose-50/70 p-4 text-sm', className)}>
-      <CircleAlert className="mt-0.5 size-4 shrink-0 text-rose-700" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-rose-700">{title}</p>
-        <p className="mt-0.5 text-[13px] text-plum/85">
-          {message}
-          {api && api.code && !api.isNetwork && <span className="ml-1 font-mono text-[11.5px] text-muted">({api.code})</span>}
-        </p>
-        {api?.hint && <p className="mt-1 text-[13px] text-muted">{api.hint}</p>}
-        {action && <div className="mt-3">{action}</div>}
-      </div>
+    <div role="alert" className={cx('rounded-ctl bg-bad-bg px-3.5 py-3 text-[13.5px]', className)}>
+      <p className="font-semibold text-bad">{title}</p>
+      <p className="mt-0.5 text-ink">
+        {message}
+        {api && api.code && !api.isNetwork && <span className="ml-1 font-mono text-[13px] text-muted">({api.code})</span>}
+      </p>
+      {api?.hint && <p className="mt-1 text-muted">{api.hint}</p>}
+      {action && <div className="mt-2.5">{action}</div>}
     </div>
   );
 }
 
 /** Inline notice used for warnings, partial results and environment states. */
-export function Notice({ tone = 'gold', icon: Icon, title, children, action, className, role = 'note' }: {
-  tone?: 'gold' | 'rose' | 'sky' | 'mint';
+export function Notice({ tone = 'warn', title, children, action, className, role = 'note' }: {
+  tone?: Tone;
+  /** @deprecated Notices are words on a tint; the icon is not drawn. */
   icon?: LucideIcon;
   title: ReactNode;
   children?: ReactNode;
@@ -72,20 +70,12 @@ export function Notice({ tone = 'gold', icon: Icon, title, children, action, cla
   className?: string;
   role?: 'note' | 'status' | 'alert';
 }) {
-  const t = {
-    gold: { box: 'border-gold/45 bg-gold-50', title: 'text-gold-800', icon: 'text-gold-800' },
-    rose: { box: 'border-rose/20 bg-rose-50/70', title: 'text-rose-700', icon: 'text-rose-700' },
-    sky: { box: 'border-sky/25 bg-sky-50', title: 'text-sky-700', icon: 'text-sky-700' },
-    mint: { box: 'border-mint/25 bg-mint-50', title: 'text-mint-700', icon: 'text-mint-700' },
-  }[tone];
+  const t = tone;
   return (
-    <div role={role} className={cx('flex items-start gap-3 rounded-tile border px-4 py-3', t.box, className)}>
-      {Icon && <Icon className={cx('mt-0.5 size-4 shrink-0', t.icon)} aria-hidden strokeWidth={2.2} />}
-      <div className="min-w-0 flex-1 text-[13px] leading-relaxed">
-        <p className={cx('font-semibold', t.title)}>{title}</p>
-        {children && <div className="mt-0.5 text-plum/80">{children}</div>}
-        {action && <div className="mt-2.5">{action}</div>}
-      </div>
+    <div role={role} className={cx('rounded-ctl px-3.5 py-2.5 text-[13.5px] leading-relaxed', TONE_BG[t], className)}>
+      <p className={cx('font-semibold', TONE_TEXT[t])}>{title}</p>
+      {children && <div className="mt-0.5 text-ink">{children}</div>}
+      {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }

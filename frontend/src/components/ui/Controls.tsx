@@ -1,5 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 import { cx } from '../../lib/cx';
 import { InfoTip } from './InfoTip';
 
@@ -12,6 +11,7 @@ export interface SegmentOption<T extends string> {
   title?: string;
 }
 
+/** A switch between views: plain words split by thin dividers, the chosen one in the strongest ink. No box. */
 export function Segmented<T extends string>({ label, value, options, onChange, disabled, className, size = 'md' }: {
   label: string;
   value: T;
@@ -21,7 +21,6 @@ export function Segmented<T extends string>({ label, value, options, onChange, d
   className?: string;
   size?: 'sm' | 'md';
 }) {
-  const group = useId();
   const move = (dir: 1 | -1) => {
     const enabled = options.filter((o) => !o.disabled);
     const i = enabled.findIndex((o) => o.value === value);
@@ -32,41 +31,34 @@ export function Segmented<T extends string>({ label, value, options, onChange, d
     <div
       role="radiogroup"
       aria-label={label}
-      className={cx('inline-flex rounded-full bg-plum/[0.05] p-[3px] shadow-[inset_0_1px_2px_rgb(32_26_53/0.06)] ring-1 ring-white/70', disabled && 'opacity-60', className)}
+      className={cx('inline-flex items-center', size === 'sm' ? 'gap-2.5 text-[13.5px]' : 'gap-3 text-[14px]', disabled && 'opacity-60', className)}
       onKeyDown={(e) => {
         if (disabled) return;
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); move(1); }
         if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
       }}
     >
-      {options.map((o) => {
+      {options.map((o, i) => {
         const active = o.value === value;
         return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            title={o.title}
-            tabIndex={active ? 0 : -1}
-            disabled={disabled || o.disabled}
-            onClick={() => onChange(o.value)}
-            className={cx(
-              'press relative flex-1 rounded-full font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-              size === 'sm' ? 'h-7 px-3 text-[12.5px]' : 'h-9 px-4 text-[13.5px]',
-              active ? 'text-plum' : 'text-muted hover:text-plum',
-            )}
-          >
-            {active && (
-              <motion.span
-                layoutId={`seg-${group}`}
-                className="absolute inset-0 rounded-full bg-white shadow-[inset_0_1px_0_#fff,0_1px_2px_rgb(32_26_53/0.1),0_4px_12px_-4px_rgb(91_69_214/0.25)]"
-                transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                aria-hidden
-              />
-            )}
-            <span className="relative inline-flex items-center gap-1.5">{o.label}</span>
-          </button>
+          <Fragment key={o.value}>
+            {i > 0 && <span className="h-3.5 w-px shrink-0 bg-line-strong" aria-hidden />}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={active}
+              title={o.title}
+              tabIndex={active ? 0 : -1}
+              disabled={disabled || o.disabled}
+              onClick={() => onChange(o.value)}
+              className={cx(
+                'inline-flex h-[29px] items-center gap-1.5 rounded-[4px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                active ? 'text-strong' : 'text-quiet hover:text-ink',
+              )}
+            >
+              {o.label}
+            </button>
+          </Fragment>
         );
       })}
     </div>
@@ -86,8 +78,8 @@ export function Toggle({ checked, onChange, label, description, disabled }: {
   return (
     <div className="flex items-start justify-between gap-3">
       <div>
-        <label htmlFor={id} className="text-[13px] font-medium text-plum">{label}</label>
-        {description && <p className="mt-0.5 text-[12.5px] leading-snug text-muted">{description}</p>}
+        <label htmlFor={id} className="text-[13.5px] font-medium text-strong">{label}</label>
+        {description && <p className="mt-0.5 text-[13px] leading-snug text-muted">{description}</p>}
       </div>
       <button
         id={id}
@@ -97,14 +89,13 @@ export function Toggle({ checked, onChange, label, description, disabled }: {
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cx(
-          'relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-          checked ? 'bg-rose' : 'bg-plum/15',
+          'relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+          checked ? 'bg-strong' : 'bg-line-strong',
         )}
       >
-        <motion.span
-          className="absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow-[0_1px_3px_rgb(32_26_53/0.25)]"
-          animate={{ x: checked ? 20 : 0 }}
-          transition={{ type: 'spring', stiffness: 600, damping: 35 }}
+        <span
+          className={cx('absolute top-0.5 left-0.5 size-4 rounded-full bg-sheet transition-transform duration-150 ease-[cubic-bezier(.2,0,0,1)]', checked && 'translate-x-4')}
+          aria-hidden
         />
       </button>
     </div>
@@ -180,12 +171,12 @@ export function SliderField({ label, value, onChange, min, max, sliderMax, unit,
     <div className="group">
       <div className="mb-1.5 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1.5">
-          <label htmlFor={id} className="text-[13px] font-medium text-plum">{label}</label>
+          <label htmlFor={id} className="text-[13.5px] font-medium text-strong">{label}</label>
           {help && <InfoTip label={`About ${label}`}>{help}</InfoTip>}
         </div>
         <div className={cx(
-          'flex h-8 w-[144px] shrink-0 items-center rounded-lg border bg-card pr-2.5 transition-[border-color,box-shadow] focus-within:border-rose focus-within:ring-2 focus-within:ring-rose/15',
-          error ? 'border-rose' : 'border-line hover:border-plum/20',
+          'flex h-[29px] w-[144px] shrink-0 items-center rounded-ctl border bg-sheet pr-2.5 transition-colors focus-within:border-strong',
+          error ? 'border-bad' : 'border-line-strong',
         )}>
           <input
             id={id}
@@ -203,9 +194,9 @@ export function SliderField({ label, value, onChange, min, max, sliderMax, unit,
               setText(e.target.value);
               onChange(e.target.value === '' ? null : Number(e.target.value));
             }}
-            className="tabular min-w-0 flex-1 bg-transparent pl-2.5 text-right font-mono text-[13px] text-plum outline-none disabled:opacity-50"
+            className="tabular min-w-0 flex-1 bg-transparent pl-2.5 text-right text-[13.5px] text-strong outline-none disabled:opacity-50"
           />
-          <span className="ml-1.5 w-[50px] shrink-0 text-[11.5px] whitespace-nowrap text-subtle" aria-hidden={!unit}>{unit}</span>
+          <span className="ml-1.5 w-[50px] shrink-0 text-[13px] whitespace-nowrap text-quiet" aria-hidden={!unit}>{unit}</span>
         </div>
       </div>
       <input
@@ -220,12 +211,12 @@ export function SliderField({ label, value, onChange, min, max, sliderMax, unit,
         onChange={(e) => onChange(fromSlider(Number(e.target.value), min, trackMax, log, integer))}
         className="pb-range w-full"
       />
-      <div className="flex justify-between font-mono text-[10.5px] text-subtle">
+      <div className="flex justify-between text-[13px] text-quiet">
         <span>{min.toLocaleString('en-US')}</span>
         <span>{trackMax.toLocaleString('en-US')}{trackMax < max ? '+' : ''}</span>
       </div>
       {(error || warning) && (
-        <p id={msgId} className={cx('mt-1.5 flex items-start gap-1 text-[12px] leading-snug', error ? 'text-rose-700' : 'text-gold-800')} role={error ? 'alert' : undefined}>
+        <p id={msgId} className={cx('mt-1.5 flex items-start gap-1 text-[13px] leading-snug', error ? 'text-bad' : 'text-warn')} role={error ? 'alert' : undefined}>
           {error ?? warning}
         </p>
       )}
@@ -235,13 +226,12 @@ export function SliderField({ label, value, onChange, min, max, sliderMax, unit,
 
 // --- Progress bar -------------------------------------------------------------
 
-export function ProgressBar({ value, label, indeterminate, tone = 'brand', inverse = false }: {
+/** A thin line of progress. It reads as what it is: a track, and how much of it is done. */
+export function ProgressBar({ value, label, indeterminate, tone = 'brand' }: {
   value: number | null;
   label: string;
   indeterminate?: boolean;
   tone?: 'brand' | 'data' | 'muted' | 'warn';
-  /** For dark (ink) surfaces. */
-  inverse?: boolean;
 }) {
   const pct = value === null ? 0 : Math.max(0, Math.min(1, value)) * 100;
   return (
@@ -251,29 +241,14 @@ export function ProgressBar({ value, label, indeterminate, tone = 'brand', inver
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={indeterminate || value === null ? undefined : Math.round(pct)}
-      className={cx('relative w-full overflow-hidden rounded-full', inverse ? 'h-2.5 bg-white/15 shadow-[inset_0_1px_2px_rgb(0_0_0/0.15)]' : 'h-2 bg-plum/[0.07]')}
+      className="relative h-[3px] w-full overflow-hidden rounded-full bg-line-strong"
     >
       {indeterminate ? (
-        // Distinct keys: without them React reuses this element for the determinate
-        // bar and the leftover translateX shifts the fill off its true position.
-        <motion.div
-          key="indeterminate"
-          className={cx('absolute inset-y-0 w-1/3 rounded-full', inverse ? 'bg-white/60' : 'bg-sky/70')}
-          animate={{ x: ['-100%', '300%'] }}
-          transition={{ repeat: Infinity, duration: 1.4, ease: 'easeInOut' }}
-        />
+        <div className="absolute inset-y-0 w-1/3 animate-slide rounded-full bg-muted" />
       ) : (
-        <motion.div
-          key="determinate"
-          className={cx(
-            'h-full rounded-full',
-            inverse
-              ? tone === 'warn' ? 'bg-gold' : tone === 'data' ? 'bg-gradient-to-r from-[#7ff0dc] to-[#c8fff4]' : 'bg-gradient-to-r from-[#ffb3a6] via-white to-white shadow-[0_0_12px_rgb(255_255_255/0.6)]'
-              : tone === 'brand' ? 'bg-rose' : tone === 'data' ? 'bg-mint' : tone === 'warn' ? 'bg-gold' : 'bg-muted/40',
-          )}
-          initial={false}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.45, ease: 'easeOut' }}
+        <div
+          className={cx('h-full origin-left rounded-full transition-transform duration-[440ms] ease-[cubic-bezier(.4,0,.2,1)]', tone === 'warn' ? 'bg-warn' : tone === 'muted' ? 'bg-quiet' : 'bg-strong')}
+          style={{ transform: `scaleX(${pct / 100})` }}
         />
       )}
     </div>

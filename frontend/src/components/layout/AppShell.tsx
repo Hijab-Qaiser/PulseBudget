@@ -1,17 +1,13 @@
-import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { useLocation, type Location } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ServerOff } from 'lucide-react';
-import { routeIndex, stageVariants, type StageMode } from '../../lib/motion';
 import { Skeleton } from '../ui/States';
 import { Sidebar } from './Sidebar';
-import { Backdrop } from './Backdrop';
 import { useSystemStatus } from '../../context/SystemStatus';
 import { Button } from '../ui/Button';
 import { ToastProvider, useToast } from '../../context/Toast';
 import { LabSessionProvider } from '../../context/LabSession';
 
-/** `renderRoutes` receives the location to render, frozen for the outgoing screen. */
+/** `renderRoutes` receives the location to render. */
 export function AppShell({ renderRoutes }: { renderRoutes: (location: Location) => ReactNode }) {
   return (
     <ToastProvider>
@@ -36,82 +32,51 @@ function useReconnectNotice() {
   }, [health, healthError, toast]);
 }
 
-function useStageMode(): StageMode {
-  const reduce = useReducedMotion();
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches);
-  useEffect(() => {
-    const mq = window.matchMedia?.('(max-width: 767px)');
-    if (!mq) return undefined;
-    const on = () => setNarrow(mq.matches);
-    mq.addEventListener?.('change', on);
-    return () => mq.removeEventListener?.('change', on);
-  }, []);
-  return reduce ? 'fade' : narrow ? 'slide' : 'flip';
-}
-
+/**
+ * Two surfaces, the same on every page: a slim sidebar on the ground colour
+ * and one rounded sheet for the page. The shell (sidebar, session, event
+ * stream) stays mounted; only the page inside the sheet changes.
+ */
 function Shell({ renderRoutes }: { renderRoutes: (location: Location) => ReactNode }) {
   const { health, healthError, healthLoading, refreshHealth } = useSystemStatus();
   const location = useLocation();
-  const mode = useStageMode();
+  const sheet = useRef<HTMLDivElement>(null);
   useReconnectNotice();
 
-  // Direction-aware: moving down the navigation turns the stage one way, up the other.
-  const [nav, setNav] = useState({ path: location.pathname, dir: 1 });
-  if (nav.path !== location.pathname) {
-    setNav({ path: location.pathname, dir: routeIndex(location.pathname) >= routeIndex(nav.path) ? 1 : -1 });
-  }
-  useEffect(() => { window.scrollTo?.({ top: 0 }); }, [location.pathname]);
+  useEffect(() => { sheet.current?.scrollTo?.({ top: 0 }); }, [location.pathname]);
 
   return (
-    <div className="relative min-h-screen">
-      <Backdrop pathname={location.pathname} />
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:rounded-xl focus:bg-card focus:px-3 focus:py-2 focus:shadow-card">
+    <div className="app-shell flex h-dvh bg-ground">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:rounded-ctl focus:bg-card focus:px-3 focus:py-2 focus:shadow-pop">
         Skip to content
       </a>
-      <div className="mx-auto flex max-w-[1720px] gap-3 p-3 sm:gap-5 sm:p-4 lg:gap-8 lg:p-6">
-        <Sidebar />
-        <main id="main" className="min-w-0 flex-1 pb-28 sm:pb-12 lg:pt-2">
-          {!healthLoading && !health && healthError && (
-            <div role="alert" className="glass-solid mb-6 flex flex-wrap items-center gap-3 !rounded-2xl px-4 py-3 text-sm">
-              <ServerOff className="size-4 text-rose-700" aria-hidden />
-              <span className="flex-1 text-plum">
-                <strong className="font-semibold text-rose-700">Backend unreachable.</strong>{' '}
-                {healthError.hint ?? healthError.message} Nothing on this page is live until it responds.
-              </span>
-              <Button size="sm" variant="secondary" onClick={() => void refreshHealth()}>Retry</Button>
-            </div>
-          )}
-          {/* The shell (sidebar, session, SSE) stays mounted; only screens turn. */}
-          <div className="pb-stage">
-            <AnimatePresence initial={false} custom={{ dir: nav.dir, mode }}>
-              <motion.div
-                key={location.pathname}
-                custom={{ dir: nav.dir, mode }}
-                variants={stageVariants}
-                initial="enter"
-                animate="center"
-                exit="exit"
-                style={{ transformOrigin: nav.dir > 0 ? '0% 30%' : '100% 30%' }}
-              >
-                <Suspense fallback={<PageFallback />}>{renderRoutes(location)}</Suspense>
-              </motion.div>
-            </AnimatePresence>
+      <Sidebar />
+      <main id="main" className="m-2 mb-[4.25rem] flex min-w-0 flex-1 flex-col overflow-hidden rounded-sheet border border-line bg-sheet sm:mb-2 sm:ml-0">
+        {!healthLoading && !health && healthError && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-line bg-bad-bg px-5 py-2.5 text-[13.5px]">
+            <span className="flex-1 text-ink">
+              <strong className="font-semibold text-bad">Backend unreachable.</strong>{' '}
+              {healthError.hint ?? healthError.message} Nothing on this page is live until it responds.
+            </span>
+            <Button size="sm" variant="secondary" onClick={() => void refreshHealth()}>Retry</Button>
           </div>
-        </main>
-      </div>
+        )}
+        <div ref={sheet} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+          <Suspense fallback={<PageFallback />}>
+            <div key={location.pathname} className="h-full">{renderRoutes(location)}</div>
+          </Suspense>
+        </div>
+      </main>
     </div>
   );
 }
 
 function PageFallback() {
   return (
-    <div className="space-y-5" role="status" aria-label="Loading page">
-      <Skeleton className="h-14 w-80" />
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
-        <Skeleton className="h-56 rounded-[1.75rem] md:col-span-7" />
-        <Skeleton className="h-56 rounded-[1.75rem] md:col-span-5" />
-      </div>
-      <Skeleton className="h-72 rounded-[1.75rem]" />
+    <div className="flex h-full flex-col gap-3 p-4 sm:p-5" role="status" aria-label="Loading page">
+      <Skeleton className="h-8 w-56" />
+      <Skeleton className="h-20 rounded-panel" />
+      <Skeleton className="min-h-40 flex-1 rounded-panel" />
     </div>
   );
 }

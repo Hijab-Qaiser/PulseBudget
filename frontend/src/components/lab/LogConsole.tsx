@@ -1,24 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownToLine, Check, Copy, Maximize2, Minimize2, Terminal } from 'lucide-react';
+import { Maximize2, Minimize2 } from 'lucide-react';
 import { fmtClock } from '../../lib/format';
 import { logsToText, type LogLevel, type LogLine } from '../../lib/logs';
 import { cx } from '../../lib/cx';
-import { Card, CardHeader } from '../ui/Card';
+import { CardHeader } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Segmented } from '../ui/Controls';
+import { Divider } from '../layout/Page';
 
-// Restrained: level is a short coloured tag, the message stays in text ink.
+// Restrained: the level is a short word; only warnings and errors take a colour.
 const LEVEL: Record<LogLevel, { label: string; cls: string }> = {
-  info: { label: 'info', cls: 'text-sky-700' },
-  success: { label: 'ok', cls: 'text-mint-700' },
-  warn: { label: 'warn', cls: 'text-gold-800' },
-  error: { label: 'error', cls: 'text-rose-700' },
-  debug: { label: 'debug', cls: 'text-subtle' },
+  info: { label: 'info', cls: 'text-muted' },
+  success: { label: 'ok', cls: 'text-ink' },
+  warn: { label: 'warn', cls: 'text-warn' },
+  error: { label: 'error', cls: 'text-bad' },
+  debug: { label: 'debug', cls: 'text-quiet' },
 };
 
 type Filter = 'all' | 'issues';
 
-export function LogConsole({ lines, delay = 0 }: { lines: LogLine[]; delay?: number }) {
+/** The run's technical log: a section of the run panel, not a box of its own. */
+export function LogConsole({ lines, className }: { lines: LogLine[]; className?: string }) {
   const [autoScroll, setAutoScroll] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -43,11 +45,10 @@ export function LogConsole({ lines, delay = 0 }: { lines: LogLine[]; delay?: num
   };
 
   return (
-    <Card delay={delay} aria-label="Technical log" className="flex flex-col">
+    <section aria-label="Technical log" className={cx('flex min-w-0 flex-col', className)}>
       <CardHeader
         title="Technical log"
         subtitle={`${lines.length} event${lines.length === 1 ? '' : 's'} · timestamped by the backend`}
-        icon={Terminal}
         action={
           <>
             <Segmented<Filter>
@@ -57,16 +58,19 @@ export function LogConsole({ lines, delay = 0 }: { lines: LogLine[]; delay?: num
               onChange={setFilter}
               options={[
                 { value: 'all', label: 'All' },
-                { value: 'issues', label: <>Issues{issues.length > 0 && <span className="tabular ml-1 text-gold-800">{issues.length}</span>}</> },
+                { value: 'issues', label: <>Issues{issues.length > 0 && <span className="tabular text-warn">{issues.length}</span>}</> },
               ]}
             />
-            <Button size="sm" variant={autoScroll ? 'soft' : 'ghost'} icon={ArrowDownToLine} aria-pressed={autoScroll} onClick={() => setAutoScroll((v) => !v)}>
-              Follow
-            </Button>
-            <Button size="sm" variant="ghost" icon={copied ? Check : Copy} onClick={() => void copy()} disabled={lines.length === 0} aria-label="Copy log">
-              {copied ? 'Copied' : 'Copy'}
-            </Button>
-            <Button size="sm" variant="ghost" icon={expanded ? Minimize2 : Maximize2} aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} aria-label={expanded ? 'Collapse log' : 'Expand log'} />
+            <Divider />
+            <span className="flex items-center gap-0.5">
+              <Button size="sm" variant="ghost" className={cx(autoScroll && 'text-strong')} aria-pressed={autoScroll} onClick={() => setAutoScroll((v) => !v)}>
+                Follow
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => void copy()} disabled={lines.length === 0} aria-label="Copy log">
+                {copied ? 'Copied' : 'Copy'}
+              </Button>
+              <Button size="sm" variant="ghost" className="-mr-1.5 w-[29px] px-0" icon={expanded ? Minimize2 : Maximize2} aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} aria-label={expanded ? 'Collapse log' : 'Expand log'} />
+            </span>
           </>
         }
       />
@@ -77,28 +81,28 @@ export function LogConsole({ lines, delay = 0 }: { lines: LogLine[]; delay?: num
         aria-label="Experiment log lines"
         tabIndex={0}
         className={cx(
-          'scroll-thin overflow-y-auto rounded-tile border border-line-soft bg-[#fcfaf7] px-3 py-2.5 font-mono text-[12px] leading-[1.7] transition-[max-height] duration-300 focus-visible:ring-2 focus-visible:ring-rose/30 focus-visible:outline-none',
-          expanded ? 'max-h-[560px] min-h-[320px]' : 'max-h-[240px] min-h-[160px]',
+          'scroll-thin scroll-fade overflow-y-auto font-mono text-[13px] leading-[1.7] focus-visible:outline-offset-[-2px]',
+          expanded ? 'max-h-[560px] min-h-[320px]' : 'max-h-[220px] min-h-[120px]',
         )}
       >
         {shown.length === 0 ? (
-          <p className="py-8 text-center font-sans text-[13px] text-muted">
+          <p className="py-6 font-sans text-[13.5px] text-muted">
             {lines.length === 0 ? 'No log output yet. Events from the backend and the engine appear here as they happen.' : 'No warnings or errors in this log.'}
           </p>
         ) : (
           <ol>
             {shown.map((l) => (
-              <li key={l.seq} className={cx('grid grid-cols-[60px_42px_1fr] items-start gap-2 rounded px-1', l.level === 'error' && 'bg-rose-50/60')}>
-                <time className="tabular text-subtle" dateTime={l.time ?? undefined}>{fmtClock(l.time)}</time>
-                <span className={cx('font-semibold', LEVEL[l.level].cls)}>{LEVEL[l.level].label}</span>
-                <span className="min-w-0 break-words whitespace-pre-wrap text-plum/90">
-                  <span className="text-subtle">{l.source}</span> {l.text}
+              <li key={l.seq} className="grid grid-cols-[60px_42px_1fr] items-start gap-2">
+                <time className="tabular text-quiet" dateTime={l.time ?? undefined}>{fmtClock(l.time)}</time>
+                <span className={cx('font-medium', LEVEL[l.level].cls)}>{LEVEL[l.level].label}</span>
+                <span className={cx('min-w-0 break-words whitespace-pre-wrap', l.level === 'error' ? 'text-strong' : 'text-ink')}>
+                  <span className="text-quiet">{l.source}</span> {l.text}
                 </span>
               </li>
             ))}
           </ol>
         )}
       </div>
-    </Card>
+    </section>
   );
 }

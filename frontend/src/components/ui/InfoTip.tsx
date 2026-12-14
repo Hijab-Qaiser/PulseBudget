@@ -1,6 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Info } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { cx } from '../../lib/cx';
 
 /** Accessible tooltip: opens on hover and keyboard focus, closes on Escape. */
@@ -21,28 +20,22 @@ export function InfoTip({ children, label = 'More information', className, side 
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        className="grid size-4 place-items-center rounded-full text-muted/70 transition-colors hover:text-rose"
+        className="grid size-4 place-items-center rounded-full text-quiet transition-colors hover:text-strong"
       >
-        <Info className="size-3.5" aria-hidden />
+        <Info className="size-3.5" strokeWidth={1.75} aria-hidden />
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.span
-            id={id}
-            role="tooltip"
-            initial={{ opacity: 0, y: side === 'top' ? 4 : -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.12 }}
-            className={cx(
-              'pointer-events-none absolute left-1/2 z-50 w-64 -translate-x-1/2 rounded-xl bg-plum px-3 py-2 text-left text-[11.5px] leading-relaxed font-normal text-white shadow-lg',
-              side === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
-            )}
-          >
-            {children}
-          </motion.span>
-        )}
-      </AnimatePresence>
+      {open && (
+        <span
+          id={id}
+          role="tooltip"
+          className={cx(
+            'pointer-events-none absolute left-1/2 z-50 w-64 -translate-x-1/2 animate-tip rounded-menu bg-strong px-3 py-2 text-left text-[13px] leading-relaxed font-normal text-sheet shadow-pop',
+            side === 'top' ? 'bottom-full mb-2' : 'top-full mt-2',
+          )}
+        >
+          {children}
+        </span>
+      )}
     </span>
   );
 }

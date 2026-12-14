@@ -25,10 +25,10 @@ export interface OutcomeBreakdown {
 }
 
 export const OUTCOME_COLORS: Record<OutcomeKey, string> = {
-  within: 'var(--color-outcome-ok)',
-  late: 'var(--color-outcome-late)',
-  unseen: 'var(--color-outcome-unseen)',
-  failed: 'var(--color-outcome-failed)',
+  within: 'var(--s1)',
+  late: 'var(--accent)',
+  unseen: 'var(--s2)',
+  failed: 'var(--bad)',
 };
 
 export function outcomeBreakdown(m: Pick<MeasuredMetrics,

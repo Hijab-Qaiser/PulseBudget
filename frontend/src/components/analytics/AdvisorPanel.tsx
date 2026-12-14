@@ -1,18 +1,21 @@
-import { useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronDown, Lightbulb } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { AdvisorReport, ExperimentConfig, Recommendation, Severity } from '../../api/types';
 import { fmtRate } from '../../lib/format';
 import { cx } from '../../lib/cx';
 import type { ApiError } from '../../api/client';
+import { leave, MK } from '../../motion/kit';
+import { arriveRows, usePresence } from '../../motion/presence';
 import { Button } from '../ui/Button';
+import { Card, CardHeader } from '../ui/Card';
 import { ErrorState, SkeletonRows } from '../ui/States';
 
-const SEVERITY: Record<Severity, { label: string; bar: string; chip: string }> = {
-  high: { label: 'High', bar: 'bg-rose', chip: 'bg-rose-50 text-rose-700 ring-rose/25' },
-  medium: { label: 'Medium', bar: 'bg-gold', chip: 'bg-gold-50 text-gold-800 ring-gold/40' },
-  low: { label: 'Low', bar: 'bg-sky', chip: 'bg-sky-50 text-sky-700 ring-sky/25' },
-  info: { label: 'Info', bar: 'bg-lavender/60', chip: 'bg-lavender-50 text-lavender-700 ring-lavender/20' },
+// Severity is a word. Only the levels that ask for action take an ink.
+const SEVERITY: Record<Severity, { label: string; ink: string }> = {
+  high: { label: 'High', ink: 'text-bad' },
+  medium: { label: 'Medium', ink: 'text-warn' },
+  low: { label: 'Low', ink: 'text-muted' },
+  info: { label: 'Info', ink: 'text-muted' },
 };
 const RANK: Record<Severity, number> = { high: 0, medium: 1, low: 2, info: 3 };
 
@@ -23,11 +26,7 @@ function evidenceValue(v: unknown): string {
   return String(v);
 }
 
-function Chip({ children, className }: { children: React.ReactNode; className: string }) {
-  return <span className={cx('inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium ring-1 ring-inset', className)}>{children}</span>;
-}
-
-function RecommendationCard({ rec, onApply, applyLabel, applyDisabled }: {
+function RecommendationItem({ rec, onApply, applyLabel, applyDisabled }: {
   rec: Recommendation;
   onApply?: (c: Partial<ExperimentConfig>) => void;
   applyLabel: string;
@@ -35,83 +34,62 @@ function RecommendationCard({ rec, onApply, applyLabel, applyDisabled }: {
 }) {
   const [open, setOpen] = useState(false);
   const sev = SEVERITY[rec.severity];
+  // The evidence comes down from the line that opens it, and goes first and quickly.
+  const { mounted, ref } = usePresence<HTMLDivElement>(
+    open,
+    (el) => { el.animate([{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }], { duration: MK.piece, easing: MK.out, fill: 'backwards' }); },
+    (el) => leave([el]),
+  );
   return (
-    <motion.li layout="position" className="relative overflow-hidden rounded-2xl bg-white/80 pl-5 shadow-[inset_0_1px_0_#fff,0_8px_24px_-18px_rgb(55_36_92/0.35)] ring-1 ring-plum/[0.07]">
-      <span className={cx('absolute top-3 bottom-3 left-2 w-[3px] rounded-full', sev.bar)} aria-hidden />
-      <div className="py-3 pr-4">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Chip className={sev.chip}>{sev.label} severity</Chip>
-          <Chip className="bg-plum/[0.04] text-muted ring-transparent">{rec.category.replace(/_/g, ' ')}</Chip>
-          <Chip className="bg-plum/[0.04] text-muted ring-transparent">confidence {rec.confidence}</Chip>
-        </div>
-        <p className="mt-2 text-[14px] font-semibold text-plum">{rec.title}</p>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-plum/80">{rec.recommendation}</p>
+    <li data-row className="py-3 first:pt-0 last:pb-0">
+      <p className="text-[14px] font-semibold text-strong">{rec.title}</p>
+      <p className="mt-0.5 text-[13px] text-muted">
+        <span className={cx(sev.ink, (rec.severity === 'high' || rec.severity === 'medium') && 'font-medium')}>{sev.label} severity</span>
+        {' · '}{rec.category.replace(/_/g, ' ')}{' · '}confidence {rec.confidence}
+      </p>
+      <p className="mt-1.5 text-[14px] leading-relaxed text-ink">{rec.recommendation}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="mt-2 inline-flex items-center gap-1 rounded-md text-[12.5px] font-medium text-lavender-700 hover:underline"
+          className="inline-flex h-[29px] items-center gap-1 rounded-[4px] text-[13.5px] font-medium text-muted transition-colors hover:text-strong"
         >
-          Evidence and reasoning <ChevronDown className={cx('size-3.5 transition-transform', open && 'rotate-180')} aria-hidden />
+          Evidence and reasoning <ChevronDown className={cx('size-3.5 transition-transform', open && 'rotate-180')} strokeWidth={1.75} aria-hidden />
         </button>
-        <AnimatePresence initial={false}>
-          {open && (
-            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
-              <div className="mt-2 space-y-2 text-[12.5px] leading-relaxed">
-                {rec.evidence.length > 0 && (
-                  <ul className="flex flex-wrap gap-1.5" aria-label="Evidence">
-                    {rec.evidence.map((e, i) => (
-                      <li key={`${e.metric}-${i}`} className="rounded-md bg-cream px-2 py-1 font-mono text-[11.5px] text-plum">
-                        {e.metric} = {evidenceValue(e.value)}
-                        {e.threshold !== undefined && e.threshold !== null && <span className="text-muted"> (threshold {evidenceValue(e.threshold)})</span>}
-                        <span className="ml-1 text-subtle">[{e.source}]</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p><span className="font-medium text-plum">Reasoning:</span> <span className="text-muted">{rec.reasoning}</span></p>
-                <p><span className="font-medium text-plum">Limitations:</span> <span className="text-muted">{rec.limitations}</span></p>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
         {rec.suggested_config && onApply && (
-          <Button size="sm" variant="soft" icon={Lightbulb} className="mt-3" disabled={applyDisabled} onClick={() => onApply(rec.suggested_config!)}>
+          <Button size="sm" disabled={applyDisabled} onClick={() => onApply(rec.suggested_config!)}>
             {applyLabel}
           </Button>
         )}
       </div>
-    </motion.li>
-  );
-}
-
-/** Decorative motif: concentric rule rings. Not data; hidden from assistive tech. */
-function RuleRings() {
-  const reduce = useReducedMotion();
-  const ring = (r: number, dash: string, dur: number, dir: 1 | -1, opacity: number) => (
-    <motion.circle
-      cx="100" cy="100" r={r} fill="none" stroke="#fff" strokeOpacity={opacity} strokeWidth="1.2" strokeDasharray={dash}
-      style={{ originX: '100px', originY: '100px' }}
-      animate={reduce ? undefined : { rotate: 360 * dir }}
-      transition={{ duration: dur, repeat: Infinity, ease: 'linear' }}
-    />
-  );
-  return (
-    <svg viewBox="0 0 200 200" className="pointer-events-none absolute -right-20 -bottom-20 size-72" aria-hidden>
-      {ring(92, '2 7', 90, 1, 0.28)}
-      {ring(70, '18 10', 70, -1, 0.22)}
-      {ring(48, '1 5', 50, 1, 0.35)}
-      <circle cx="100" cy="100" r="5" fill="#fff" fillOpacity="0.8" />
-      <circle cx="100" cy="100" r="14" fill="none" stroke="#ffb3c6" strokeOpacity="0.6" />
-    </svg>
+      {mounted && (
+        <div ref={ref} className="mt-1.5 space-y-2 text-[13.5px] leading-relaxed">
+          {rec.evidence.length > 0 && (
+            <ul className="space-y-0.5" aria-label="Evidence">
+              {rec.evidence.map((e, i) => (
+                <li key={`${e.metric}-${i}`} className="font-mono text-[13px] text-ink">
+                  {e.metric} = {evidenceValue(e.value)}
+                  {e.threshold !== undefined && e.threshold !== null && <span className="text-muted"> (threshold {evidenceValue(e.threshold)})</span>}
+                  <span className="ml-1 text-quiet">[{e.source}]</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p><span className="font-medium text-strong">Reasoning:</span> <span className="text-muted">{rec.reasoning}</span></p>
+          <p><span className="font-medium text-strong">Limitations:</span> <span className="text-muted">{rec.limitations}</span></p>
+        </div>
+      )}
+    </li>
   );
 }
 
 /**
  * The backend's deterministic, rule-based recommendations. Nothing here is
  * generated by a language model; every item carries its evidence.
+ * `bare` drops the panel's own edge, for use inside another panel.
  */
-export function AdvisorPanel({ advisor, loading, error, onApply, applyLabel = 'Load suggested configuration', applyDisabled, limit, showRange = true }: {
+export function AdvisorPanel({ advisor, loading, error, onApply, applyLabel = 'Load suggested configuration', applyDisabled, limit, showRange = true, bare }: {
   advisor: AdvisorReport | null;
   loading: boolean;
   error: ApiError | null;
@@ -120,32 +98,37 @@ export function AdvisorPanel({ advisor, loading, error, onApply, applyLabel = 'L
   applyDisabled?: boolean;
   limit?: number;
   showRange?: boolean;
+  bare?: boolean;
 }) {
   const sorted = advisor ? [...advisor.recommendations].sort((a, b) => RANK[a.severity] - RANK[b.severity]) : [];
   const recs = limit ? sorted.slice(0, limit) : sorted;
   const range = advisor?.operating_range;
-  return (
-    <section aria-label="Smart Advisor" className="glass relative overflow-hidden rounded-[var(--radius-panel)] p-2">
-      <div className="grid gap-2 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-        <div className="glass-ink relative overflow-hidden rounded-[1.4rem] p-6 text-white">
-          <RuleRings />
-          <p className="eyebrow relative !text-white/65">SMART ADVISOR{advisor ? ` · RULES v${advisor.advisor_version}` : ''}</p>
-          <h3 className="relative mt-2 text-[24px] leading-tight font-bold tracking-[-0.03em]">What the evidence suggests</h3>
-          <p className="relative mt-2 text-[13px] leading-relaxed text-white/75">Deterministic, rule-based analysis of measured evidence · not generative AI</p>
-          {showRange && range && !loading && !error && (
-            <div className="relative mt-5 rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 backdrop-blur-sm">
-              <p className="text-[12px] font-semibold text-white/85">Observed operating range</p>
-              <dl className="mt-2.5 grid grid-cols-3 gap-3">
-                <div><dt className="text-[11.5px] text-white/65">Highest passing rate</dt><dd className="tabular mt-0.5 font-mono text-[14px] font-medium text-[#9ff5e3]">{fmtRate(range.highest_passing_rate)}</dd></div>
-                <div><dt className="text-[11.5px] text-white/65">Lowest failing rate</dt><dd className="tabular mt-0.5 font-mono text-[14px] font-medium text-[#ffc2d1]">{range.lowest_failing_rate != null ? fmtRate(range.lowest_failing_rate) : 'none yet'}</dd></div>
-                <div><dt className="text-[11.5px] text-white/65">Comparable runs</dt><dd className="tabular mt-0.5 font-mono text-[14px] font-medium">{range.comparable_experiments}</dd></div>
-              </dl>
-              <p className="mt-3 text-[12px] leading-relaxed text-white/75">{range.statement}</p>
-            </div>
-          )}
-        </div>
+  const withRange = showRange && !!range && !loading && !error;
 
-        <div className="min-w-0 p-3 sm:p-4">
+  // A new report (another run) settles in row by row instead of swapping.
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (advisor) arriveRows(body.current); }, [advisor]);
+
+  return (
+    <Card as="section" aria-label="Smart Advisor" bare={bare}>
+      <CardHeader
+        title="Smart Advisor"
+        subtitle={<>{advisor ? `Rules v${advisor.advisor_version} · ` : ''}Deterministic, rule-based analysis of measured evidence · not generative AI</>}
+        level={bare ? 3 : 2}
+      />
+      <div ref={body} className={cx('grid gap-x-6 gap-y-4', withRange && 'xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]')}>
+        {withRange && range && (
+          <div data-row className="min-w-0 xl:border-r xl:border-line xl:pr-6">
+            <p className="text-[13.5px] font-medium text-strong">Observed operating range</p>
+            <dl className="mt-2 grid grid-cols-3 gap-3 text-[13.5px]">
+              <div><dt className="text-muted">Highest passing rate</dt><dd className="tabular mt-0.5 font-medium text-strong">{fmtRate(range.highest_passing_rate)}</dd></div>
+              <div><dt className="text-muted">Lowest failing rate</dt><dd className={cx('tabular mt-0.5 font-medium', range.lowest_failing_rate != null ? 'text-warn' : 'text-strong')}>{range.lowest_failing_rate != null ? fmtRate(range.lowest_failing_rate) : 'none yet'}</dd></div>
+              <div><dt className="text-muted">Comparable runs</dt><dd className="tabular mt-0.5 font-medium text-strong">{range.comparable_experiments}</dd></div>
+            </dl>
+            <p className="mt-3 text-[13.5px] leading-relaxed text-muted">{range.statement}</p>
+          </div>
+        )}
+        <div className="min-w-0">
           {loading ? (
             <SkeletonRows rows={3} />
           ) : error ? (
@@ -153,16 +136,16 @@ export function AdvisorPanel({ advisor, loading, error, onApply, applyLabel = 'L
           ) : !advisor ? null : (
             <>
               {recs.length === 0 ? (
-                <p className="rounded-2xl bg-white/70 px-4 py-3 text-[13px] text-muted ring-1 ring-plum/[0.06]">No rule was triggered for this run.</p>
+                <p data-row className="text-[14px] text-muted">No rule was triggered for this run.</p>
               ) : (
-                <ul className="space-y-2.5">{recs.map((r) => <RecommendationCard key={r.id} rec={r} onApply={onApply} applyLabel={applyLabel} applyDisabled={applyDisabled} />)}</ul>
+                <ul className="divide-y divide-line">{recs.map((r) => <RecommendationItem key={r.id} rec={r} onApply={onApply} applyLabel={applyLabel} applyDisabled={applyDisabled} />)}</ul>
               )}
-              {sorted.length > recs.length && <p className="mt-2 text-[12px] text-muted">+{sorted.length - recs.length} more in Intelligence & Analytics and the full report.</p>}
-              <p className="mt-4 text-[11.5px] leading-relaxed text-subtle">{advisor.disclaimer}</p>
+              {sorted.length > recs.length && <p data-row className="mt-2 text-[13px] text-muted">+{sorted.length - recs.length} more in Intelligence & Analytics and the full report.</p>}
+              <p data-row className="mt-3 text-[13px] leading-relaxed text-quiet">{advisor.disclaimer}</p>
             </>
           )}
         </div>
       </div>
-    </section>
+    </Card>
   );
 }

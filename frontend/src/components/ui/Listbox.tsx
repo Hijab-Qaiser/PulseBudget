@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ChevronDown } from 'lucide-react';
 import { cx } from '../../lib/cx';
+import { usePresence } from '../../motion/presence';
+import { foldClose, foldOpen } from '../../motion/moves';
 
 export interface ListOption<T extends string> {
   value: T;
@@ -12,7 +13,7 @@ export interface ListOption<T extends string> {
 }
 
 /**
- * Select-only combobox (WAI-ARIA 1.2 pattern) on glass. Arrow keys, Home/End,
+ * Select-only combobox (WAI-ARIA 1.2 pattern). The list folds open from the control it hangs from. Arrow keys, Home/End,
  * type-ahead, Enter/Space to choose; Escape closes only the list (captured
  * before any surrounding dialog sees it).
  */
@@ -30,12 +31,11 @@ export function Listbox<T extends string>({ label, value, onChange, options, ico
   hideLabel?: boolean;
 }) {
   const id = useId();
-  const reduce = useReducedMotion();
   const [open, setOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const { mounted, ref: list } = usePresence<HTMLUListElement>(open, (el) => foldOpen(el), (el) => foldClose(el));
   const typed = useRef({ text: '', at: 0 });
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
   const current = options[selectedIndex];
@@ -65,7 +65,7 @@ export function Listbox<T extends string>({ label, value, onChange, options, ico
 
   useEffect(() => {
     if (open) list.current?.querySelector<HTMLElement>(`[data-index="${cursor}"]`)?.scrollIntoView?.({ block: 'nearest' });
-  }, [open, cursor]);
+  }, [open, cursor, list]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const last = options.length - 1;
@@ -103,7 +103,7 @@ export function Listbox<T extends string>({ label, value, onChange, options, ico
   };
 
   return (
-    <div ref={root} className={cx('relative text-[12px] font-medium text-muted', className)}>
+    <div ref={root} className={cx('relative text-[13px] text-muted', className)}>
       <span id={`${id}-label`} className={cx('flex items-center gap-1', hideLabel && 'sr-only')}>{icon}{label}</span>
       <button
         ref={button}
@@ -118,60 +118,55 @@ export function Listbox<T extends string>({ label, value, onChange, options, ico
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
         className={cx(
-          'press mt-1 flex h-9 w-full items-center justify-between gap-2 rounded-full bg-white/75 pr-2.5 pl-3.5 text-left text-[13px] font-medium text-plum ring-1 backdrop-blur-md transition-shadow',
-          'shadow-[inset_0_1px_0_#fff,0_1px_2px_rgb(55_36_92/0.05)] focus-visible:ring-2 focus-visible:ring-rose/35 focus-visible:outline-none disabled:opacity-60',
-          active ? 'ring-rose/35' : 'ring-plum/[0.09] hover:ring-plum/20',
+          !hideLabel && 'mt-1',
+          'flex h-[33px] w-full items-center justify-between gap-2 rounded-ctl border pr-2 pl-3 text-left text-[14px] text-strong transition-colors hover:bg-hover disabled:opacity-60',
+          active ? 'border-strong' : 'border-line-strong',
           buttonClassName,
         )}
       >
         <span className="truncate">{current?.label}</span>
-        <ChevronDown className={cx('size-4 shrink-0 text-subtle transition-transform duration-200', open && 'rotate-180')} aria-hidden />
+        <ChevronDown className="size-4 shrink-0 text-quiet" strokeWidth={1.75} aria-hidden />
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.ul
+      {mounted && (
+          <ul
             ref={list}
             id={`${id}-list`}
             role="listbox"
             aria-labelledby={`${id}-label`}
-            initial={reduce ? false : { opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 520, damping: 34 }}
-            className="scroll-thin absolute left-0 z-50 mt-2 max-h-72 min-w-full origin-top overflow-y-auto rounded-2xl bg-white/90 p-1.5 shadow-pop ring-1 ring-plum/[0.08] backdrop-blur-xl"
+            className="scroll-thin absolute left-0 z-50 mt-1.5 max-h-72 min-w-full overflow-y-auto rounded-menu border border-line bg-sheet p-1 shadow-pop"
           >
             {options.map((o, i) => {
               const heading = o.group && o.group !== options[i - 1]?.group;
               const selected = i === selectedIndex;
               return (
                 <li key={o.value} role="none">
-                  {heading && <p role="presentation" className="px-3 pt-2 pb-1 text-[11px] font-semibold text-subtle">{o.group}</p>}
+                  {heading && <p role="presentation" data-fold-row className="px-2.5 pt-2 pb-1 text-[13px] text-quiet">{o.group}</p>}
                   <div
                     id={`${id}-opt-${i}`}
                     data-index={i}
                     role="option"
+                    data-fold-row
                     aria-selected={selected}
                     onMouseEnter={() => setCursor(i)}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => choose(i)}
                     className={cx(
-                      'flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-[13px] whitespace-nowrap text-plum transition-colors',
-                      i === cursor && 'bg-plum/[0.05]',
-                      selected && 'font-semibold',
+                      'flex cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-[14px] whitespace-nowrap transition-colors',
+                      i === cursor && 'bg-hover',
+                      selected ? 'font-medium text-strong' : 'text-ink',
                     )}
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{o.label}</span>
-                      {o.hint && <span className="block text-[11.5px] font-normal text-muted">{o.hint}</span>}
+                      {o.hint && <span className="block text-[13px] font-normal text-muted">{o.hint}</span>}
                     </span>
-                    {selected && <Check className="size-3.5 shrink-0 text-rose-700" strokeWidth={2.6} aria-hidden />}
+                    {selected && <Check className="size-3.5 shrink-0 text-strong" strokeWidth={2} aria-hidden />}
                   </div>
                 </li>
               );
             })}
-          </motion.ul>
-        )}
-      </AnimatePresence>
+          </ul>
+      )}
     </div>
   );
 }

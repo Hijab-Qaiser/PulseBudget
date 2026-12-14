@@ -1,9 +1,9 @@
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DataSource, ExperimentStatus, Pattern } from '../../api/types';
 import { fmtDateTime, fmtRate, fmtUs, PATTERN_LABEL } from '../../lib/format';
-import { useReducedMotion } from 'framer-motion';
+import { still } from '../../motion/presence';
 import { ChartTooltipCard } from './ChartTooltip';
-import { AXIS_LABEL, AXIS_TICK, CURSOR, GRID_STROKE, SERIES } from './chartTheme';
+import { AXIS_LABEL, AXIS_TICK, CHART_SURFACE, CURSOR, GRID_DASH, GRID_STROKE, SERIES } from './chartTheme';
 
 export interface TrendPoint {
   id: string;
@@ -32,12 +32,10 @@ function marker(color: string, key: 'p50' | 'p99', selectedId: string | null | u
     const { cx, cy, payload, index } = props as { cx?: number; cy?: number; payload: TrendPoint; index: number };
     if (cx === undefined || cy === undefined || payload[key] === null) return <g key={`${key}-${index}`} />;
     const sel = payload.id === selectedId;
-    const r = sel ? 5.5 : 4;
     return (
       <g key={`${key}-${index}`}>
-        {sel && <circle cx={cx} cy={cy} r={11} fill={color} fillOpacity={0.16} />}
-        {sel && <line x1={cx} x2={cx} y1={cy + 12} y2={9999} stroke={color} strokeOpacity={0.25} strokeDasharray="3 3" />}
-        <circle cx={cx} cy={cy} r={r} fill={payload.partial ? '#fff' : color} stroke={payload.partial ? color : '#fff'} strokeWidth={payload.partial ? 2 : 2.5} />
+        {sel && <circle cx={cx} cy={cy} r={6.5} fill={CHART_SURFACE} stroke={color} strokeWidth={1.25} />}
+        <circle cx={cx} cy={cy} r={3} fill={payload.partial ? CHART_SURFACE : color} stroke={payload.partial ? color : CHART_SURFACE} strokeWidth={1.5} />
       </g>
     );
   };
@@ -49,30 +47,20 @@ export function LatencyTrendChart({ data, selectedId, onSelect }: {
   selectedId?: string | null;
   onSelect?: (id: string) => void;
 }) {
-  const animate = !useReducedMotion();
+  const animate = !still();
   return (
     <div className="h-full w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart
           data={data}
-          margin={{ top: 14, right: 12, bottom: 4, left: 0 }}
+          margin={{ top: 10, right: 10, bottom: 2, left: 0 }}
           onClick={(state) => {
             const idx = Number(state?.activeTooltipIndex);
             const p = Number.isInteger(idx) ? data[idx] : undefined;
             if (p && onSelect) onSelect(p.id);
           }}
         >
-          <defs>
-            <linearGradient id="trend-p99" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor={SERIES.p99} stopOpacity={0.22} />
-              <stop offset="1" stopColor={SERIES.p99} stopOpacity={0} />
-            </linearGradient>
-            <linearGradient id="trend-p50" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor={SERIES.p50} stopOpacity={0.16} />
-              <stop offset="1" stopColor={SERIES.p50} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid stroke={GRID_STROKE} strokeDasharray="2 6" vertical={false} />
+          <CartesianGrid stroke={GRID_STROKE} strokeDasharray={GRID_DASH} vertical={false} />
           <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: GRID_STROKE }} interval="preserveStartEnd" minTickGap={18} dy={4} />
           <YAxis
             tick={AXIS_TICK}
@@ -102,12 +90,10 @@ export function LatencyTrendChart({ data, selectedId, onSelect }: {
               );
             }}
           />
-          <Area type="monotone" dataKey="p99" stroke="none" fill="url(#trend-p99)" connectNulls isAnimationActive={animate} animationDuration={900} tooltipType="none" legendType="none" />
-          <Area type="monotone" dataKey="p50" stroke="none" fill="url(#trend-p50)" connectNulls isAnimationActive={animate} animationDuration={900} tooltipType="none" legendType="none" />
-          <Line type="monotone" dataKey="p99" name="P99" stroke={SERIES.p99} strokeWidth={2.5} strokeLinecap="round" connectNulls dot={marker(SERIES.p99, 'p99', selectedId)}
-            activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2.5 }} animationDuration={900} isAnimationActive={animate} />
-          <Line type="monotone" dataKey="p50" name="P50" stroke={SERIES.p50} strokeWidth={2.5} strokeLinecap="round" connectNulls dot={marker(SERIES.p50, 'p50', selectedId)}
-            activeDot={{ r: 6, stroke: '#fff', strokeWidth: 2 }} animationDuration={900} isAnimationActive={animate} />
+          <Line type="monotone" dataKey="p99" name="P99" stroke={SERIES.p99} strokeWidth={1.75} strokeLinecap="round" connectNulls dot={marker(SERIES.p99, 'p99', selectedId)}
+            activeDot={{ r: 4, stroke: CHART_SURFACE, strokeWidth: 1.5 }} animationDuration={600} isAnimationActive={animate} />
+          <Line type="monotone" dataKey="p50" name="P50" stroke={SERIES.p50} strokeWidth={1.75} strokeLinecap="round" connectNulls dot={marker(SERIES.p50, 'p50', selectedId)}
+            activeDot={{ r: 4, stroke: CHART_SURFACE, strokeWidth: 1.5 }} animationDuration={600} isAnimationActive={animate} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -123,15 +109,15 @@ export interface LegendItem {
 
 export function SeriesLegend({ items, className }: { items: LegendItem[]; className?: string }) {
   return (
-    <ul className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted ${className ?? ''}`} aria-label="Legend">
+    <ul className={`flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-muted ${className ?? ''}`} aria-label="Legend">
       {items.map((i) => (
         <li key={i.label} className="flex items-center gap-1.5">
           {i.kind === 'dot' || i.kind === 'hollow' ? (
-            <span className="inline-block size-2.5 rounded-full border-2" style={{ borderColor: i.color, background: i.kind === 'dot' ? i.color : '#fff' }} aria-hidden />
+            <span className="inline-block size-2 rounded-full border-[1.5px]" style={{ borderColor: i.color, background: i.kind === 'dot' ? i.color : 'transparent' }} aria-hidden />
           ) : (
             <span
-              className="inline-block w-4"
-              style={i.kind === 'dashed' ? { borderTop: `2px dashed ${i.color}` } : { borderTop: `2px solid ${i.color}` }}
+              className="inline-block w-3.5"
+              style={i.kind === 'dashed' ? { borderTop: `1.75px dashed ${i.color}` } : { borderTop: `1.75px solid ${i.color}` }}
               aria-hidden
             />
           )}

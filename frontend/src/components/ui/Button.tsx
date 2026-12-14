@@ -28,7 +28,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {loading ? (
         <LoaderCircle className="size-4 animate-spin" aria-hidden />
       ) : (
-        Icon && <Icon className={size === 'sm' ? 'size-3.5' : 'size-4'} strokeWidth={2.2} aria-hidden />
+        Icon && <Icon className={size === 'sm' ? 'size-3.5' : 'size-4'} strokeWidth={1.75} aria-hidden />
       )}
       {children}
     </button>
