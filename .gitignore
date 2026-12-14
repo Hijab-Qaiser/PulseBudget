@@ -221,3 +221,49 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- PulseBudget ---------------------------------------------------------
+# Native build output
+native/build/
+*.o
+# Local experiment data and smoke-run outputs (may contain environment details)
+data/*
+!data/.gitkeep
+# Local configuration and secrets
+backend/.env
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+known_hosts
+license-env.bat
+*.qlic
+# Proprietary QNX SDK files and VM images must never be committed
+qnx800/
+qnx-vms/
+*.vmdk
+*.qcow2
+*.ifs
+ifs.bin
+*.img
+*.iso
+*.vdi
+*.vhd
+*.vhdx
+# QNX licence store and licence files
+*.lic
+licenses/
+.qnx/
+# SSH key and host-key material (the docs create ~/.ssh/pulsebudget_qnx; mkqnximage writes ssh-ident)
+pulsebudget_qnx*
+ssh-ident
+# Environment variants: only the *.example templates are committed
+.env.*
+!.env.example
+# Local tool and editor state
+.claude/
+.vscode/
+.idea/
+
+# The Python template above ignores every lib/ folder; the frontend keeps source modules there.
+!frontend/src/lib/

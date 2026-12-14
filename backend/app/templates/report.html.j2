@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PulseBudget report - {{ record.name }}</title>
+<style>
+  :root { --fg:#1d2330; --muted:#5b6475; --line:#d9dee7; --accent:#2457c5; --warn:#a35b00; --bad:#b3261e; --ok:#1e7a3c; }
+  body { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); max-width: 1040px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.6rem; margin-bottom: .2rem; } h2 { font-size: 1.15rem; margin-top: 2rem; border-bottom: 1px solid var(--line); padding-bottom: .3rem; }
+  .muted { color: var(--muted); } .banner { padding: .8rem 1rem; border-radius: 6px; margin: 1rem 0; }
+  .synthetic { background: #fff4e5; border: 2px solid var(--warn); color: #5c3300; font-weight: 600; }
+  .safety { background: #fff4e5; border: 2px solid var(--warn); color: #5c3300; }
+  .note { background: #f3f6fb; border: 1px solid var(--line); }
+  table { border-collapse: collapse; width: 100%; margin: .5rem 0; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f6f8fb; font-weight: 600; } td.num { text-align: right; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .6rem; }
+  .tile { border: 1px solid var(--line); border-radius: 6px; padding: .6rem .8rem; }
+  .tile .v { font-size: 1.3rem; font-weight: 600; } .tile .k { color: var(--muted); font-size: .85rem; }
+  .sev-high { color: var(--bad); font-weight: 600; } .sev-medium { color: var(--warn); font-weight: 600; } .sev-low, .sev-info { color: var(--muted); }
+  .rec { border: 1px solid var(--line); border-radius: 6px; padding: .7rem 1rem; margin: .6rem 0; }
+  svg { width: 100%; height: 90px; background: #fafbfd; border: 1px solid var(--line); border-radius: 4px; }
+  code { background: #f1f3f7; padding: 0 .25rem; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>PulseBudget experiment report</h1>
+<div class="muted">{{ record.name }} &middot; <code>{{ record.id }}</code> &middot; generated {{ generated_at }}</div>
+
+{% if is_synthetic %}
+<div class="banner synthetic">{{ synthetic_label }}. This report was produced by the offline preview simulator and contains no QNX measurements.</div>
+{% endif %}
+
+{% set stop_reason = record.summary.stop_reason if record.summary else none %}
+{% if record.status.value == 'safety_stopped' %}
+<div class="banner safety"><strong>Safety stop: {{ stop_reason or 'unknown reason' }}.</strong> The engine's safety mechanism ended the send window before the configured schedule finished, so this is not a normal completed experiment. Counts and latencies cover only the part that ran.</div>
+{% endif %}
+
+<div class="banner note">
+  Status: <strong>{{ 'safety stop' if record.status.value == 'safety_stopped' else record.status.value }}</strong>{% if stop_reason %} (<code>{{ stop_reason }}</code>){% endif %}
+  {% if record.engine_status %}(engine: {{ record.engine_status }}){% endif %}
+  &middot; Data source: <strong>{{ record.data_source.value }}</strong>
+  {% if record.error %}<br>Error: <code>{{ record.error.code }}</code> {{ record.error.message }}{% endif %}
+</div>
+
+<h2>Environment</h2>
+<table>
+  {% for k, v in (result.environment or {}).items() %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}
+  {% if 'engine_version' not in (result.environment or {}) %}<tr><th>engine_version</th><td>{{ record.engine_version }}</td></tr>{% endif %}
+  <tr><th>started / finished</th><td>{{ record.started_at }} / {{ record.finished_at }}</td></tr>
+</table>
+
+<h2>Configuration</h2>
+<table>
+  {% for k, v in record.config.model_dump().items() %}<tr><th>{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}
+</table>
+
+{% if metrics %}
+{% set m = metrics.measured %}
+<h2>Key results ({{ "simulated" if is_synthetic else "measured on the QNX guest" }})</h2>
+<div class="grid">
+  <div class="tile"><div class="k">Attempted / sent / received</div><div class="v">{{ m.attempted }} / {{ m.sent_ok }} / {{ m.received }}</div></div>
+  <div class="tile"><div class="k">Failed sends</div><div class="v">{{ m.send_failed }}</div></div>
+  <div class="tile"><div class="k">Not observed before drain timeout</div><div class="v">{{ m.not_observed_before_drain_timeout }}</div></div>
+  <div class="tile"><div class="k">Target average rate (pulses/s, configured)</div><div class="v">{{ "%.1f"|format(m.target_average_rate) }}</div></div>
+  <div class="tile"><div class="k">Active-window send rate (sent OK / start&rarr;last send)</div><div class="v">{{ "%.1f"|format(m.send_rate) if m.send_rate is not none else "n/a" }}</div></div>
+  <div class="tile"><div class="k">Overall send rate (sent OK / configured {{ "%.0f"|format(m.send_window_target_ms) if m.send_window_target_ms is not none else "?" }} ms window)</div><div class="v">{{ "%.1f"|format(metrics.derived.overall_send_rate) if metrics.derived.overall_send_rate is not none else "n/a (ended early)" }}</div></div>
+  <div class="tile"><div class="k">Latency p50 / p99 (us)</div><div class="v">{{ m.latency_us.p50 if m.latency_us.p50 is not none else "n/a" }} / {{ m.latency_us.p99 if m.latency_us.p99 is not none else "n/a" }}</div></div>
+  <div class="tile"><div class="k">Deadline violations (&gt; {{ m.deadline_threshold_us }} us)</div><div class="v">{{ m.deadline_violations }}</div></div>
+  <div class="tile"><div class="k">Peak observed outstanding</div><div class="v">{{ m.peak_outstanding_observed }}</div></div>
+  <div class="tile"><div class="k">Delivered of accepted (received / sent OK)</div><div class="v">{{ "%.4f"|format(metrics.derived.delivery_ratio) if metrics.derived.delivery_ratio is not none else "n/a" }}</div></div>
+  <div class="tile"><div class="k">End-to-end of attempted (received / attempted)</div><div class="v">{{ "%.4f"|format(metrics.derived.end_to_end_ratio) if metrics.derived.end_to_end_ratio is not none else "n/a" }}</div></div>
+</div>
+
+<h2>Latency (us)</h2>
+<table>
+  <tr>{% for k in ["count","min","p50","p90","p95","p99","p999","max","mean","stddev"] %}<th>{{ k }}</th>{% endfor %}</tr>
+  <tr>{% for k in ["count","min","p50","p90","p95","p99","p999","max","mean","stddev"] %}<td class="num">{{ m.latency_us[k] if m.latency_us[k] is not none else "n/a" }}</td>{% endfor %}</tr>
+</table>
+
+{% if m.send_errors %}
+<h2>Send errors</h2>
+<table><tr><th>errno</th><th>name</th><th>message</th><th>count</th></tr>
+{% for e in m.send_errors %}<tr><td>{{ e.errno }}</td><td>{{ e.name }}</td><td>{{ e.message }}</td><td class="num">{{ e.count }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2>Estimates (from configuration, not measured)</h2>
+<table>
+  <tr><th>receiver_utilization_estimate</th><td>{{ metrics.estimates.receiver_utilization_estimate }}</td></tr>
+  <tr><th>receiver_capacity_estimate_pps</th><td>{{ metrics.estimates.receiver_capacity_estimate_pps }}</td></tr>
+</table>
+{% endif %}
+
+<h2>Timeline</h2>
+{% if p99_points %}
+<div class="muted">Per-interval p99 latency (relative scale)</div>
+<svg viewBox="0 0 640 80" preserveAspectRatio="none"><polyline fill="none" stroke="#2457c5" stroke-width="1.5" points="{{ p99_points }}"/></svg>
+{% endif %}
+{% if rx_points %}
+<div class="muted">Pulses received per interval (relative scale)</div>
+<svg viewBox="0 0 640 80" preserveAspectRatio="none"><polyline fill="none" stroke="#1e7a3c" stroke-width="1.5" points="{{ rx_points }}"/></svg>
+{% endif %}
+<table>
+  <tr><th>#</th><th>start (ms)</th><th>attempted</th><th>sent</th><th>failed</th><th>received</th><th>p50 (us)</th><th>p99 (us)</th><th>deadline viol.</th><th>peak outst.</th></tr>
+  {% for iv in intervals %}
+  <tr><td>{{ iv.index }}</td><td class="num">{{ "%.0f"|format(iv.start_offset_ns / 1e6) }}</td><td class="num">{{ iv.attempted }}</td><td class="num">{{ iv.sent_ok }}</td>
+      <td class="num">{{ iv.send_failed }}</td><td class="num">{{ iv.received }}</td>
+      <td class="num">{{ "%.1f"|format(iv.latency_p50_ns / 1000) if iv.latency_p50_ns is not none else "" }}</td>
+      <td class="num">{{ "%.1f"|format(iv.latency_p99_ns / 1000) if iv.latency_p99_ns is not none else "" }}</td>
+      <td class="num">{{ iv.deadline_violations }}</td><td class="num">{{ iv.peak_outstanding }}</td></tr>
+  {% endfor %}
+</table>
+{% if intervals_truncated %}<div class="muted">Timeline truncated to 500 intervals; use the CSV export for all rows.</div>{% endif %}
+
+{% if advisor %}
+<h2>Advisor recommendations</h2>
+<div class="banner note">{{ advisor.disclaimer }}</div>
+{% for r in advisor.recommendations %}
+<div class="rec">
+  <div><span class="sev-{{ r.severity }}">[{{ r.severity }}]</span> <strong>{{ r.title }}</strong> <span class="muted">(confidence: {{ r.confidence }})</span></div>
+  <p>{{ r.recommendation }}</p>
+  <div class="muted"><strong>Evidence:</strong>
+    {% for e in r.evidence %}{{ e.metric }} = {{ e.value }}{% if e.threshold is not none %} (threshold {{ e.threshold }}){% endif %} [{{ e.source }}]{% if not loop.last %}; {% endif %}{% endfor %}
+  </div>
+  <div class="muted"><strong>Reasoning:</strong> {{ r.reasoning }}</div>
+  <div class="muted"><strong>Limitations:</strong> {{ r.limitations }}</div>
+</div>
+{% endfor %}
+{% endif %}
+
+<h2>Measurement notes and limitations</h2>
+<ul>
+  {% for n in (result.measurement_notes or []) %}<li>{{ n }}</li>{% endfor %}
+  {% if metrics %}{% for n in metrics.limitations %}<li>{{ n }}</li>{% endfor %}{% endif %}
+</ul>
+{% if record.warnings %}
+<h2>Warnings</h2>
+<ul>{% for w in record.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+{% endif %}
+<p class="muted">Generated locally by PulseBudget. QEMU measurements are environment-specific and do not establish physical-hardware real-time guarantees.</p>
+</body>
+</html>
