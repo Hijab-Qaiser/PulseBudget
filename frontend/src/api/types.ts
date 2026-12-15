@@ -310,6 +310,10 @@ export interface HealthResponse {
   local_engine_built: boolean;
   synthetic_preview_enabled: boolean;
   active_experiment_id: string | null;
+  /** One line about where this instance runs (e.g. an emulated guest). */
+  environment_note?: string | null;
+  /** Startup activity, e.g. a baseline set being measured. */
+  startup_status?: string | null;
 }
 
 // --- Server-Sent Events ---------------------------------------------------

@@ -12,14 +12,16 @@ import { EmptyState, ErrorState, Notice, Skeleton } from '../components/ui/State
 import { LatencyTrendChart, SeriesLegend, type TrendPoint } from '../components/charts/LatencyTrendChart';
 import { SERIES } from '../components/charts/chartTheme';
 import { OutcomeDonut } from '../components/charts/OutcomeDonut';
+import { BudgetSweep } from '../components/command/BudgetSweep';
 import { ConnectivityPanel } from '../components/command/ConnectivityPanel';
 import { AnimatedFigure } from '../components/motion/AnimatedNumber';
 import { useLabSession } from '../context/LabSession';
 import { RecentExperimentsTable } from '../components/command/RecentExperimentsTable';
 import { useSystemStatus } from '../context/SystemStatus';
+import { latestBudget } from '../lib/budget';
 import { outcomeBreakdown } from '../lib/outcomes';
 import { isCompleteMeasurement, isPartialRecord, METRIC_HELP, SOURCE_LABEL } from '../lib/experiments';
-import { fmtCompact, fmtPct, fmtRate, fmtUs, PATTERN_LABEL } from '../lib/format';
+import { fmtCompact, fmtDateTime, fmtPct, fmtRate, fmtUs, PATTERN_LABEL } from '../lib/format';
 import { cx } from '../lib/cx';
 
 type PatternFilter = 'all' | Pattern;
@@ -27,7 +29,7 @@ type TrendView = 'chart' | 'table';
 
 export function CommandCentre() {
   const navigate = useNavigate();
-  const { health } = useSystemStatus();
+  const { health, qnxLevel } = useSystemStatus();
   const session = useLabSession();
   const liveRun = session.stream.status === 'running' || session.stream.status === 'queued';
   const liveProgress = session.stream.latestProgress;
@@ -41,6 +43,7 @@ export function CommandCentre() {
   const [trendView, setTrendView] = useState<TrendView>('chart');
   const [metrics, setMetrics] = useState<{ id: string; data: MetricsResponse | null; error: ApiError | null } | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [sweepOpen, setSweepOpen] = useState(false);
 
   // Reload when an experiment starts/finishes (health tracks the active id), while one is active, and on retry.
   const activeId = health?.active_experiment_id ?? null;
@@ -120,8 +123,8 @@ export function CommandCentre() {
     completeRuns.length ? completeRuns.reduce((a, r) => a + (pick(r) ?? 0), 0) : null;
   const sendFailures = sum((r) => r.summary?.send_failed);
   const violations = sum((r) => r.summary?.deadline_violations);
-  const n = (k: ExperimentRecord['status']) => inScope.filter((r) => r.status === k).length;
   const synthetic = scope === 'synthetic';
+  const budget = useMemo(() => latestBudget(records.filter((r) => r.data_source === 'qnx_native_engine')), [records]);
   const runsNote = completeRuns.length
     ? `${completeRuns.length} completed run${completeRuns.length === 1 ? '' : 's'}${partialRuns.length ? ` · ${partialRuns.length} partial excluded` : ''}`
     : 'no completed runs yet';
@@ -160,6 +163,7 @@ export function CommandCentre() {
           ]}
         />
         <Divider />
+        <Button variant="secondary" onClick={() => setSweepOpen(true)}>Find pulse budget</Button>
         <Button variant="primary" onClick={() => navigate('/lab')}>New experiment</Button>
       </PageHeader>
 
@@ -191,7 +195,15 @@ export function CommandCentre() {
           <p className={cx(statValue, 'text-strong')}><AnimatedFigure value={delivery} kind="pct2" /></p>
           <p className={statNote}>{latest?.summary ? <>{fmtCompact(latest.summary.received)} of {fmtCompact(latest.summary.sent_ok)} sent OK</> : runsNote}</p>
         </div>
-        <Vital label="Total experiments" value={loading ? null : inScope.length} note={`${n('completed')} completed · ${inScope.length - n('completed')} other`} />
+        <div data-row className={stat} title="The highest pulse rate at which every pulse arrived and P99 met the deadline, from the latest sweep of real runs">
+          <p className={statLabel}>Pulse budget</p>
+          <p className={cx(statValue, 'text-strong')}>{budget ? (budget.rate !== null ? fmtRate(budget.rate) : 'Below 1K p/s') : '—'}</p>
+          <p className={statNote}>
+            {budget
+              ? budget.failedAt !== null ? <>missed at {fmtRate(budget.failedAt)} · {fmtDateTime(budget.measuredAt)}</> : <>every rate passed · {fmtDateTime(budget.measuredAt)}</>
+              : <button type="button" className="font-medium text-accent hover:underline" onClick={() => setSweepOpen(true)}>Not measured yet · find it</button>}
+          </p>
+        </div>
         <Vital label="Pulse send failures" value={sendFailures} note={runsNote} warn={!!sendFailures} />
         <Vital label="Deadline violations" value={violations} note={runsNote} warn={!!violations} />
       </StatStrip>
@@ -310,6 +322,14 @@ export function CommandCentre() {
 
         <ConnectivityPanel className="min-h-[260px] xl:min-h-0" />
       </div>
+
+      <BudgetSweep
+        open={sweepOpen}
+        onClose={() => setSweepOpen(false)}
+        onChanged={reload}
+        canRun={qnxLevel === 'connected'}
+        blockedReason={qnxLevel === 'connected' ? undefined : 'A sweep needs a verified QNX connection.'}
+      />
     </Page>
   );
 }

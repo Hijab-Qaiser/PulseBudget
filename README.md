@@ -23,12 +23,17 @@ and turn every run into evidence that can be compared, reviewed and acted on.
 <br>
 
 <p align="center">
-  <img src="docs/media/hero.gif" alt="A walkthrough of PulseBudget against the real QNX guest: the Command Centre with its performance overview, the Experiment Lab switching to the automotive burst preset, Intelligence and Analytics with the latency histogram, and the Experiment Vault" width="100%">
+  <img src="docs/media/hero.gif" alt="The PulseBudget Command Centre on a real QNX guest: P99 latency against its deadline, delivery and failure readings, the latency chart per experiment with a run being picked, the recent experiments list and the verified QNX link" width="100%">
 </p>
 
 <p align="center">
   <b>52-run validation campaign on QNX 8.0</b> · up to <b>100,000 pulses/s</b> and <b>60 s</b> per run ·
   every latency measured <b>on the guest</b> · every result labelled <b>Real QNX</b> or <b>Synthetic</b>
+</p>
+
+<p align="center">
+  <b><a href="https://uzainahmed-pulsebudget.hf.space">Live demo</a></b> · a QNX 8.0 guest, the backend and the dashboard in one container.<br>
+  <sub>The guest CPU is emulated on that host, so its latencies are higher and noisier than on virtualised hardware. It sleeps when idle; the first visit takes a few minutes to wake and measure a baseline set.</sub>
 </p>
 
 > [!NOTE]
@@ -56,29 +61,30 @@ A web interface covers the full workflow, from configuration to comparison and e
 | **Native measurement engine** | C++17, cross-compiled with QNX SDP 8.0. Constant, burst and ramp schedules with exact per-pulse target times; send and receive timestamps on `CLOCK_MONOTONIC`; optional private pulse pools with an explicit exhaustion event. |
 | **Bounded execution** | Hard limits on rate, duration and pulse count, preallocated storage, an outstanding-pulse cap, an `EAGAIN` abort and a watchdog. Cancellation sends `SIGTERM` and keeps the partial result. |
 | **Remote orchestration** | SSH with host-key verification, checksum-based deployment, one experiment at a time, and progress streamed to the browser over Server-Sent Events. |
+| **Pulse budget sweep** | One action runs real experiments at rising rates (1k to 100k pulses/s) and stops at the first that drops a pulse, rejects a send or lets P99 cross the deadline. The highest passing rate is the pulse budget shown on the Command Centre; every step is a stored run. |
 | **Analytics** | Latency histogram with percentile markers, percentile and deadline analysis, per-interval latency, delivery accounting and side-by-side comparison of runs. |
 | **Smart Advisor** | Thirteen deterministic, versioned rules. Every recommendation states its evidence, reasoning and limitations, and follow-up experiments are proposed by bisecting between the highest passing and lowest failing rates of comparable runs. |
-| **Experiment Vault and reporting** | Searchable, filterable history with comparison and deletion; exports as a standalone HTML report, JSON, or CSV (summary, per-interval and per-pulse samples). |
+| **Vault and reporting** | Searchable, filterable history with comparison and deletion; exports as a standalone HTML report, JSON, or CSV (summary, per-interval and per-pulse samples). |
 | **Data provenance** | Every result carries a `data_source`. Real measurements are `qnx_native_engine`; an optional synthetic preview for offline UI work is disabled by default and labelled wherever it appears. |
 
 ## Interface
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/media/command-centre.png" alt="Command Centre: QNX connected with the real-QNX run count, the P99 latency of the latest completed run against its deadline, and tiles for delivered of accepted, total experiments by status, pulse send failures and deadline violations" width="100%"></td>
-    <td width="50%"><img src="docs/media/experiment-lab.png" alt="Experiment Lab: seven scenario presets with Robotics control notifications selected, and the run panel with the Real QNX execution target and Start Experiment" width="100%"></td>
+    <td width="50%"><img src="docs/media/command-centre.png" alt="Command Centre: QNX connected with the real-QNX run count, P99 latency of the latest completed run with a bar showing its share of the deadline, delivered of accepted, the pulse budget from the latest sweep, pulse send failures and deadline violations, above the latency chart, pulse delivery breakdown, recent experiments and the QNX link panel" width="100%"></td>
+    <td width="50%"><img src="docs/media/experiment-lab.png" alt="Experiment Lab: the configuration panel with seven scenario presets, experiment name and load profile, beside the schedule preview, with the Real QNX execution target and Start experiment in the header" width="100%"></td>
   </tr>
   <tr>
     <td><b>Command Centre</b><br><sub>Environment health, key indicators and recent activity.</sub></td>
     <td><b>Experiment Lab</b><br><sub>Scenario presets, configuration, schedule preview and execution.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/media/analytics.png" alt="Intelligence and Analytics for a real QNX run: P99 123 µs against a 500 µs deadline, P50 48.4 µs, P95 79.8 µs, max 2.73 ms, active-window send rate 2,000 p/s, 100.00% delivered of accepted, 0.08% deadline misses, the latency histogram with percentile markers and the pulse delivery breakdown" width="100%"></td>
-    <td width="50%"><img src="docs/media/vault.png" alt="Experiment Vault: stored experiments split into completed, safety stop, cancelled and failed, filters, and a table of real QNX runs with load, P50 and P99 latency, delivered of accepted and end-to-end delivery" width="100%"></td>
+    <td width="50%"><img src="docs/media/analytics.png" alt="Analytics for a real QNX run with a slow receiver: a strip of readings for P99, P50, P95 and maximum latency, send rate, delivered of accepted and deadline miss rate, the latency histogram with percentile and deadline markers, and the pulse delivery breakdown" width="100%"></td>
+    <td width="50%"><img src="docs/media/vault.png" alt="Vault: search, status, pattern, source, date and sort controls, counts of experiments by status, and a table of real QNX runs with load, P50 and P99 latency, delivered of accepted and end-to-end delivery" width="100%"></td>
   </tr>
   <tr>
-    <td><b>Intelligence &amp; Analytics</b><br><sub>Latency distribution, percentiles, deadlines and comparisons.</sub></td>
-    <td><b>Experiment Vault</b><br><sub>Every stored run: search, filter, compare and export.</sub></td>
+    <td><b>Analytics</b><br><sub>Latency distribution, percentiles, deadlines and comparisons.</sub></td>
+    <td><b>Vault</b><br><sub>Every stored run: search, filter, compare and export.</sub></td>
   </tr>
 </table>
 
@@ -86,12 +92,12 @@ A web interface covers the full workflow, from configuration to comparison and e
 
 <table>
   <tr>
-    <td width="55%" align="center"><img src="docs/media/scenario-presets.gif" alt="Selecting scenario presets: the configuration and the stress pattern preview update for constant, burst, ramp and private-pool workloads" width="100%"></td>
-    <td width="45%" align="center"><img src="docs/media/live-run.gif" alt="A real experiment on the QNX guest with the Robotics control notifications preset, 2,000 pulses/s for 5 s: Start Experiment is pressed, progress, attempted, sent OK and received counts and the cumulative pulse activity chart stream live, and the run completes with 10,000 of 10,000 pulses received" width="100%"></td>
+    <td width="55%" align="center"><img src="docs/media/scenario-presets.gif" alt="Configuring a run in the Experiment Lab: the run is named, the load profile is switched to Burst and the pulse rate set to 8,000 pulses/s, and the schedule preview updates" width="100%"></td>
+    <td width="45%" align="center"><img src="docs/media/live-run.gif" alt="A real experiment on the QNX guest, a burst profile at 8,000 pulses/s for 2 s: Start experiment is pressed, progress and the attempted, sent OK and received counts stream live, and the result appears with 16,000 of 16,000 pulses received" width="100%"></td>
   </tr>
   <tr>
     <td><b>Configure</b><br><sub>Presets populate every parameter; the schedule preview shows the exact load before anything runs.</sub></td>
-    <td><b>Execute</b><br><sub>A real run on the QNX guest (14 December 2026), streamed live from the engine: 10,000 of 10,000 pulses received.</sub></td>
+    <td><b>Execute</b><br><sub>A real run on the QNX guest (15 December 2026), streamed live from the engine: 16,000 of 16,000 pulses received.</sub></td>
   </tr>
 </table>
 
@@ -99,8 +105,8 @@ A web interface covers the full workflow, from configuration to comparison and e
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/media/analytics-compare.gif" alt="Intelligence and Analytics for the priority 1 run: the pointer moves across the latency histogram, opens Compare, selects the priority 30 and priority 63 runs, and the backend comparison shows the chart and metric deltas" width="100%"></td>
-    <td width="50%" align="center"><img src="docs/media/vault-replay.gif" alt="Experiment Vault: searching for pool narrows the list to the pool experiments, the PL4 private-pool run opens in the drawer, and its recorded timeline is replayed" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/media/analytics-compare.gif" alt="Analytics for the priority 1 run: the pointer moves across the latency histogram, opens the comparison workspace, selects the priority 30 and priority 63 runs, and the backend comparison shows the chart and the metric deltas" width="100%"></td>
+    <td width="50%" align="center"><img src="docs/media/vault-replay.gif" alt="Vault: searching for pool narrows the list, the private-pool run opens in a detail window, and its recorded timeline is replayed" width="100%"></td>
   </tr>
   <tr>
     <td><b>Compare</b><br><sub>Pick candidates against a baseline; deltas, verdicts and configuration differences come from <code>POST /api/compare</code>.</sub></td>
@@ -110,24 +116,25 @@ A web interface covers the full workflow, from configuration to comparison and e
 
 ## Evidence from real QNX runs
 
-Three stored experiments from the validation campaign on the QNX 8.0 guest. Each is a single run in one QEMU
-virtual machine.
+Three stored experiments on a QNX 8.0 guest under QEMU with KVM, recorded on 15 December 2026 in the current
+interface. Each is a single run in one virtual machine. The full validation campaign, with its own figures, is in
+[`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md).
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/media/safety-stop.png" alt="Result for OV1, a global-pool overload at 20,000 pulses/s with 200 µs of receiver work: Safety stop and Partial result badges, a banner explaining that max_outstanding_limit ended the run early, P99 1.25 s, 8,079 deadline misses, 60.97% delivered of accepted, and pulse accounting with 13,259 attempted, 8,084 received, 5,175 not observed and peak outstanding 10,000" width="100%"></td>
-    <td width="50%" valign="top"><img src="docs/media/pool-exhaustion.png" alt="Result for PL4, a private pulse pool of 100 at 5,000 pulses/s with 500 µs of receiver work: 10,000 attempted, 4,051 sent OK and received, 5,949 send failures, 100.00% delivered of accepted and 40.51% end-to-end" width="100%"></td>
+    <td width="50%" valign="top"><img src="docs/media/safety-stop.png" alt="Result for an overload at 100,000 pulses/s with 200 µs of receiver work: Safety stop and Partial result labels, a notice explaining that max_outstanding_limit ended the run early, P99 1.14 s, 6,018 deadline misses and 28.62% delivered of accepted, with 6,023 of 21,046 accepted pulses received" width="100%"></td>
+    <td width="50%" valign="top"><img src="docs/media/pool-exhaustion.png" alt="Result for a private pulse pool of 100 at 5,000 pulses/s with 500 µs of receiver work: 4,082 sent OK and received, 100.00% delivered of accepted and 40.82% end-to-end of attempted" width="100%"></td>
   </tr>
   <tr>
-    <td valign="top"><b>Safety stop, not a completion</b><br><sub>OV1 overloads the receiver at 20,000 pulses/s. The engine's <code>max_outstanding_limit</code> ended it at 10,000 outstanding pulses, after 13,259 sends. PulseBudget classifies it <i>Safety stop</i>, marks the figures as partial, and reports that 60.97% of accepted pulses were delivered.</sub></td>
-    <td valign="top"><b>Private pool exhaustion returns <code>EAGAIN</code></b><br><sub>PL4 fills a 100-pulse private pool. 5,949 of 10,000 <code>MsgSendPulse()</code> calls failed with <code>EAGAIN</code>; every accepted pulse arrived. Delivery is therefore 100% of accepted but 40.51% end-to-end, and both figures are shown.</sub></td>
+    <td valign="top"><b>Safety stop, not a completion</b><br><sub>An overload at 100,000 pulses/s against a receiver doing 200 µs of work per pulse. The engine's <code>max_outstanding_limit</code> ended it at 20,000 outstanding pulses, after 21,046 sends. PulseBudget classifies it <i>Safety stop</i>, marks the figures as partial, and reports that 28.62% of accepted pulses were delivered.</sub></td>
+    <td valign="top"><b>Private pool exhaustion returns <code>EAGAIN</code></b><br><sub>A 100-pulse private pool at 5,000 pulses/s. 5,918 of 10,000 <code>MsgSendPulse()</code> calls failed with <code>EAGAIN</code>; every accepted pulse arrived. Delivery is therefore 100% of accepted but 40.82% end-to-end, and both figures are shown.</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="docs/media/comparison.png" alt="Comparison workspace with the priority 1 run as baseline and the priority 30 and priority 63 runs as candidates at 5,000 pulses/s: a latency percentile chart and a metric delta table with P50 117 µs to 52.9 and 52.1 µs, P99 414 µs to 236 and 249 µs, and deadline violations 22 to 0 and 6; the only configuration difference is pulse_priority" width="88%">
+  <img src="docs/media/comparison.png" alt="Comparison workspace with the priority 1 run as baseline and the priority 30 and priority 63 runs as candidates at 5,000 pulses/s: a latency percentile chart and a metric delta table with P50 4.1 µs to 0.9 and 1.0 µs, P99 15.5 µs to 10.5 and 12.3 µs, and maximum latency rising from 41.5 µs to 160 and 87.2 µs" width="88%">
 </p>
-<p align="center"><sub><b>Pulse priority at 5,000 pulses/s.</b> Against priority 1, priorities 30 and 63 cut P50 latency from 117 µs to about 52 µs and P99 from 414 µs to 236–249 µs. The only configuration difference is <code>pulse_priority</code>.</sub></p>
+<p align="center"><sub><b>Pulse priority at 5,000 pulses/s.</b> Against priority 1, priorities 30 and 63 cut P50 latency from 4.1 µs to about 1 µs and P99 from 15.5 µs to 10.5–12.3 µs, while the single worst pulse got slower. One run each, so treat the differences as indicative. The only configuration difference is <code>pulse_priority</code>.</sub></p>
 
 ## Sample results
 
@@ -163,9 +170,11 @@ The following run was recorded on **QNX 8.0.0 x86_64** (official Quick Start ima
 | Peak outstanding | 6 |
 
 </td>
-    <td width="54%" valign="top"><img src="docs/media/result.png" alt="Result panel for the run: P99 123 µs, active-window send rate 2,000 p/s, 8 deadline misses, 100.00% delivered of accepted, the latency percentile strip, pulse outcomes, pulse accounting, and Smart Advisor findings with the observed operating range" width="100%"></td>
+    <td width="54%" valign="top"><img src="docs/media/result.png" alt="Result panel for a run of the same preset in the current interface: P99 latency, active-window send rate, deadline misses and delivered of accepted, the latency percentile strip, pulse outcomes and pulse accounting" width="100%"></td>
   </tr>
 </table>
+
+The screenshot beside the table shows the result panel for a run of the same preset in the current interface, recorded on a different guest on 15 December 2026, so its figures differ from the table.
 
 The advisor reported the deadline misses at low severity and recommended a follow-up at approximately
 4,000 pulses/s, repeated three times to quantify run-to-run variability. The maximum latency reflects host
@@ -177,7 +186,7 @@ the environment in which they were measured.
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
 │  Web interface              React 19 · TypeScript · Vite              frontend/      │
-│  Command Centre · Experiment Lab · Intelligence & Analytics · Experiment Vault       │
+│  Command Centre · Experiment Lab · Analytics · Vault                                 │
 └──────────────────────────────────────────┬───────────────────────────────────────────┘
                                            │  REST (JSON) · Server-Sent Events
 ┌──────────────────────────────────────────▼───────────────────────────────────────────┐
@@ -274,6 +283,12 @@ never presented as QNX measurements.
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | Reproducible experiment procedure and scenario presets |
 | [frontend/README.md](frontend/README.md) | Web interface setup, configuration, tests and data-labelling rules |
 
+## Deployment
+
+`deploy/space/` runs the whole project in one container: QEMU boots a QNX guest, the backend serves the API and the
+built frontend on one port, and a baseline set of real runs is measured at startup. See
+[`deploy/space/README.md`](deploy/space/README.md).
+
 ## Project status
 
 | Item | Status |
@@ -285,7 +300,7 @@ never presented as QNX measurements.
 | Engine execution on a QNX guest | **verified 2026-12-13** on QNX 8.0.0 x86_64 (official Quick Start image, QEMU/KVM in WSL2, 4 vCPUs): `deploy-native.ps1` smoke run 1000/1000 pulses delivered |
 | SSH deployment/execution against a real guest | **verified 2026-12-13**: backend `status`, `info`, `deploy` (checksum up to date), a real experiment over SSE, metrics/advisor/report exports, and cancellation (SIGTERM, partial result kept, no leftover process) |
 | Private pulse pool on QNX, ramp/burst at high rates, `MsgSendPulse` return value on pool exhaustion | **verified 2026-12-13** on the same guest. 52 bounded runs up to 100,000 p/s and 60 s. A full private pool makes `MsgSendPulse()` return `-1`/`EAGAIN` (first failure at sequence = pool size). An overload run ended by the engine's `max_outstanding_limit` safety stop is classified `safety_stopped`. Single runs in one QEMU guest |
-| Frontend (Command Centre, Experiment Lab, Intelligence & Analytics, Experiment Vault) | typecheck, lint, 50 Vitest tests and production build pass. Rendered in headless Microsoft Edge at 1920, 1440, 1024, 820 and 390 px (device emulation) against the live backend and real QNX guest, with no horizontal overflow. 18 scripted interaction checks were driven through the Chrome DevTools Protocol, covering filters, drawer focus, replay, `POST /api/compare`, report downloads and delete confirmation. Two of them were 4 s real-QNX runs started, cancelled and deleted through the UI. Not yet tested by hand or in other browsers |
+| Frontend (Command Centre, Experiment Lab, Analytics, Vault) | typecheck, lint, 50 Vitest tests and production build pass. Rendered in headless Microsoft Edge at 1920, 1440, 1024, 820 and 390 px (device emulation) against the live backend and real QNX guest, with no horizontal overflow. 18 scripted interaction checks were driven through the Chrome DevTools Protocol, covering filters, drawer focus, replay, `POST /api/compare`, report downloads and delete confirmation. Two of them were 4 s real-QNX runs started, cancelled and deleted through the UI. Not yet tested by hand or in other browsers |
 
 ### Known limitations
 
@@ -320,8 +335,7 @@ PulseBudget/
 
 All screenshots and animations in `docs/media/` are captured from the production build of the application,
 running against the real backend and its stored QNX experiments. Capture uses headless Microsoft Edge or Chrome over
-the DevTools protocol. The interactive GIFs draw a pointer that follows the scripted mouse events and pause the
-background's slow colour drift to keep the files small; nothing else is altered. Encoding requires Python with Pillow
+the DevTools protocol. The interactive GIFs draw a pointer that follows the scripted mouse events; nothing else is altered. Encoding requires Python with Pillow
 and ffmpeg (on `PATH`, or via `pip install imageio-ffmpeg`).
 
 ```powershell

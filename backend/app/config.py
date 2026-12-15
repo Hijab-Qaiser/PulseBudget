@@ -36,6 +36,20 @@ class Settings(BaseSettings):
     port: int = Field(8000, ge=1, le=65535)
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
+    # --- Single-process hosting (optional) --------------------------------
+    # Directory with the built frontend (frontend/dist). When set, the backend
+    # serves it at "/" next to the API, so one process and one port is enough.
+    frontend_dist: Optional[Path] = None
+    # When set, every request needs HTTP Basic credentials with this password
+    # (any user name). The API has no other authentication.
+    access_password: Optional[str] = None
+    # One line shown at the top of the dashboard about where this instance runs
+    # (for example that the guest CPU is emulated). Plain text.
+    environment_note: Optional[str] = Field(None, max_length=300)
+    # A file whose first line is shown as a startup status (for example while a
+    # baseline set is being measured). Absent or empty file -> nothing shown.
+    startup_status_file: Optional[Path] = None
+
     # --- Storage -------------------------------------------------------
     data_dir: Path = REPO_ROOT / "data"
 

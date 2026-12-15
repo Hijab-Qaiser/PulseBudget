@@ -302,3 +302,5 @@ class HealthResponse(BaseModel):
     local_engine_built: bool
     synthetic_preview_enabled: bool
     active_experiment_id: Optional[str]
+    environment_note: Optional[str] = None
+    startup_status: Optional[str] = None
