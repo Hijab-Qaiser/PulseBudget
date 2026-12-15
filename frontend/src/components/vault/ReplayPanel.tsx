@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useReducedMotion } from 'framer-motion';
-import { History, Pause, Play, RotateCcw } from 'lucide-react';
+import { Pause, Play, RotateCcw } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
 import type { ReplayResponse } from '../../api/types';
 import { fmtInt, fmtUs } from '../../lib/format';
 import { ChartTooltipCard } from '../charts/ChartTooltip';
-import { AXIS_TICK, CURSOR, GRID_STROKE, SERIES } from '../charts/chartTheme';
+import { AXIS_TICK, CURSOR, GRID_DASH, GRID_STROKE, SERIES } from '../charts/chartTheme';
 import { SeriesLegend } from '../charts/LatencyTrendChart';
 import { ErrorState, SkeletonRows } from '../ui/States';
+import { reduce } from '../../motion/kit';
 
 interface Loaded { id: string; data: ReplayResponse | null; error: ApiError | null }
 
@@ -18,7 +18,6 @@ interface Loaded { id: string; data: ReplayResponse | null; error: ApiError | nu
  * labelled as a recording throughout. It never starts or simulates a run.
  */
 export function ReplayPanel({ experimentId }: { experimentId: string }) {
-  const reduce = useReducedMotion();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [cursor, setCursor] = useState<number | null>(null); // null = show all frames
   const [playing, setPlaying] = useState(false);
@@ -49,7 +48,7 @@ export function ReplayPanel({ experimentId }: { experimentId: string }) {
   const play = () => {
     if (!frames.length) return;
     stop();
-    if (reduce) { setCursor(null); return; } // no animated playback under reduced motion
+    if (reduce.matches) { setCursor(null); return; } // no animated playback under reduced motion
     let i = cursor === null || cursor >= frames.length - 1 ? 0 : cursor;
     setCursor(i);
     setPlaying(true);
@@ -64,7 +63,7 @@ export function ReplayPanel({ experimentId }: { experimentId: string }) {
 
   if (!current) return <SkeletonRows rows={4} />;
   if (current.error || !current.data) return <ErrorState error={current.error ?? 'Replay unavailable'} title="Could not load the recorded timeline" />;
-  if (!frames.length) return <p className="text-[13px] text-muted">This run has no recorded interval frames to replay.</p>;
+  if (!frames.length) return <p className="text-[13.5px] text-muted">This run has no recorded interval frames to replay.</p>;
 
   const data = current.data;
   const shownUpTo = cursor === null ? frames.length - 1 : cursor;
@@ -80,20 +79,18 @@ export function ReplayPanel({ experimentId }: { experimentId: string }) {
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="inline-flex items-center gap-1.5 rounded-full bg-lavender-50 px-2.5 py-1 text-[12px] font-medium text-lavender-700 ring-1 ring-lavender/20 ring-inset">
-          <History className="size-3.5" aria-hidden /> Historical recording · not a new run
-        </p>
-        <span className="font-mono text-[11.5px] text-subtle">{frames.length} windows · {data.interval_ms} ms each</span>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
+        <p className="text-muted">Historical recording · not a new run</p>
+        <span className="tabular text-quiet">{frames.length} windows · {data.interval_ms} ms each</span>
       </div>
       <div className="h-[170px]">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: 0 }} barCategoryGap="20%">
-            <CartesianGrid stroke={GRID_STROKE} vertical={false} />
+            <CartesianGrid stroke={GRID_STROKE} strokeDasharray={GRID_DASH} vertical={false} />
             <XAxis dataKey="label" tick={{ ...AXIS_TICK, fontSize: 11 }} tickLine={false} axisLine={{ stroke: GRID_STROKE }} interval="preserveStartEnd" minTickGap={16} />
             <YAxis tick={{ ...AXIS_TICK, fontSize: 11 }} tickLine={false} axisLine={false} width={40} domain={[0, Math.ceil(yMax * 1.1)]} />
             <Tooltip
-              cursor={{ fill: '#201A35', fillOpacity: 0.035, ...CURSOR }}
+              cursor={{ fill: 'var(--strong)', fillOpacity: 0.04, ...CURSOR }}
               content={({ active, payload, label }) => {
                 if (!active || !payload?.length) return null;
                 const p = payload[0].payload as (typeof rows)[number];
@@ -116,19 +113,19 @@ export function ReplayPanel({ experimentId }: { experimentId: string }) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      {/* Player: plays back stored frames at a fixed pace (not real time) */}
-      <div className="glass-ink mt-3 flex items-center gap-3 rounded-full py-2 pr-4 pl-2 text-white">
+      {/* Transport: plays back stored frames at a fixed pace (not real time) */}
+      <div className="mt-2 flex items-center gap-2">
         <button
           type="button"
           onClick={playing ? stop : play}
           aria-label={playing ? 'Pause playback of the recording' : 'Play back the recording'}
-          className="press grid size-10 shrink-0 place-items-center rounded-full bg-white text-[#4b3bc0] shadow-[0_0_0_5px_rgb(255_255_255/0.14)]"
+          className="grid size-[33px] shrink-0 place-items-center rounded-ctl text-strong transition-colors hover:bg-hover"
         >
-          {playing ? <Pause className="size-4" fill="currentColor" aria-hidden /> : <Play className="ml-0.5 size-4" fill="currentColor" aria-hidden />}
+          {playing ? <Pause className="size-4" strokeWidth={1.75} aria-hidden /> : <Play className="size-4" strokeWidth={1.75} aria-hidden />}
         </button>
         <input
           type="range"
-          className="pb-range pb-range--inverse min-w-0 flex-1"
+          className="pb-range min-w-0 flex-1"
           min={0}
           max={frames.length - 1}
           step={1}
@@ -138,17 +135,17 @@ export function ReplayPanel({ experimentId }: { experimentId: string }) {
           aria-valuetext={`Recorded t = ${(tMs / 1000).toFixed(1)} s of ${(data.send_window_ms / 1000).toFixed(1)} s`}
           style={{ ['--fill' as string]: `${frames.length > 1 ? (shownUpTo / (frames.length - 1)) * 100 : 100}%` }}
         />
-        <span className="tabular shrink-0 font-mono text-[12px] text-white/85" aria-live="off">
-          {(tMs / 1000).toFixed(1)} s<span className="text-white/50"> / {(data.send_window_ms / 1000).toFixed(1)} s</span>
+        <span className="tabular ml-1 shrink-0 text-[13px] text-strong" aria-live="off">
+          {(tMs / 1000).toFixed(1)} s<span className="text-quiet"> / {(data.send_window_ms / 1000).toFixed(1)} s</span>
         </span>
         <button
           type="button"
           onClick={() => { stop(); setCursor(null); }}
           disabled={cursor === null && !playing}
           aria-label="Show all frames"
-          className="press grid size-8 shrink-0 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 disabled:opacity-40"
+          className="grid size-[33px] shrink-0 place-items-center rounded-ctl text-muted transition-colors hover:bg-hover hover:text-strong disabled:opacity-40 disabled:hover:bg-transparent"
         >
-          <RotateCcw className="size-3.5" aria-hidden />
+          <RotateCcw className="size-4" strokeWidth={1.75} aria-hidden />
         </button>
       </div>
       <div className="mt-2.5">

@@ -1,20 +1,24 @@
-// Recessive axis/grid styling shared by every chart.
-// Axis ticks are set in JetBrains Mono: engineering figures, aligned digits.
-export const AXIS_TICK = { fill: '#6f6880', fontSize: 11, fontFamily: 'JetBrains Mono Variable, JetBrains Mono, monospace' };
-export const AXIS_LABEL = { fill: '#8A8398', fontSize: 11, fontFamily: 'Inter Variable, Inter, sans-serif' };
-export const GRID_STROKE = 'rgba(32,26,53,0.07)';
-export const CURSOR = { stroke: '#5b45d6', strokeOpacity: 0.25, strokeWidth: 1, strokeDasharray: '3 3' };
+// Recessive axis/grid styling shared by every chart. Colours are CSS variables
+// so charts follow the palette and the theme without re-rendering.
+const SANS = 'Hanken Grotesk Variable, Hanken Grotesk, system-ui, sans-serif';
+export const AXIS_TICK = { fill: 'var(--muted)', fontSize: 12.5, fontFamily: SANS };
+export const AXIS_LABEL = { fill: 'var(--muted)', fontSize: 12.5, fontFamily: SANS };
+/** Thin dashed gridlines: pass with strokeDasharray={GRID_DASH}. */
+export const GRID_STROKE = 'var(--grid)';
+export const GRID_DASH = '2 4';
+export const CURSOR = { stroke: 'var(--line-strong)', strokeWidth: 1 };
+/** The surface a chart sits on (for marker outlines and hollow markers). */
+export const CHART_SURFACE = 'var(--card)';
 
-// One colour per metric, everywhere in the app (validated with the dataviz palette checks).
+// One colour per metric, everywhere in the app: the three series inks plus the accent.
 export const SERIES = {
-  p50: '#8175ED',
-  p99: '#F34F7C',
-  sent: '#2E86D6',
-  received: '#1FA391',
-  outstanding: '#8175ED',
+  p50: 'var(--s2)',
+  p99: 'var(--s1)',
+  sent: 'var(--s1)',
+  received: 'var(--accent)',
+  outstanding: 'var(--s2)',
 } as const;
 
-// Fixed categorical order for comparing runs (validated: lightness, chroma,
-// normal-vision and CVD checks pass; legends, tooltips and tables give the
-// secondary encoding the CVD warning band requires).
-export const RUN_COLORS = ['#6F63E0', '#1FA391', '#F34F7C', '#2E86D6', '#D18A0B', '#A0469A'];
+// Fixed categorical order for comparing runs. Legends, tooltips and tables
+// always give a second encoding (the run's name) beside the colour.
+export const RUN_COLORS = ['var(--s1)', 'var(--accent)', 'var(--s4)', 'var(--s2)', 'var(--s5)', 'var(--s6)'];

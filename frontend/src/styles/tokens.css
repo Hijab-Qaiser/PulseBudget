@@ -1,0 +1,142 @@
+/* Tokens: the palette, theme and Glass variable blocks (:root / html custom properties).
+   Cut from design/mockup/mock/overview.src.html (sha 5ec78b93f9fe) by scripts/split-css.py.
+   Rules are unchanged and in their original order. Regenerate; do not hand-edit while the mockup is the reference. */
+/* Modal-style shell, framed after Foundry's: only the top bar takes a different (darker) colour; the sidebar matches the main area, split by a divider, and panels sit darker than the main area. The Overview fits the
+   screen: header, stat strip, then three equal panels. Expanding one turns it into a detailed view and the
+   other two into at-a-glance views in a row below, in a staged sequence. */
+:root {
+  --top: #e9e6e0; --frame: #f6f4f0; --panel: #f6f4f0; --card: #efece6; --raised: #e3dfd8; --hover: rgba(39,38,36,.045); --sel: rgba(39,38,36,.07);
+  --line: rgba(39,38,36,.11); --line-strong: rgba(39,38,36,.17); --grid: rgba(39,38,36,.09);
+  --ink: #3b3934; --strong: #1d1c1a; --muted: #6f6b64; --quiet: #9b978f;
+  --accent: #3159c4; --s1: #3159c4; --s2: #7f9be0; --s3: #c9d5f3;
+  --ok: #2c7a45; --ok-bg: rgba(44,122,69,.1); --warn: #9a6210; --warn-bg: rgba(154,98,16,.1); --neutral-bg: rgba(39,38,36,.07);
+  --pop: 0 1px 2px rgba(39,38,36,.06), 0 4.5px 17.5px rgba(39,38,36,.08); --dv-d: rgba(39,38,36,.15); --dv-l: rgba(255,255,255,.85); --gv-d: rgba(39,38,36,.24); --gv-l: rgba(255,255,255,.95);
+  --ease: cubic-bezier(.22,1,.36,1);
+  --sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) {
+  --top: #181716; --frame: #232220; --panel: #232220; --card: #1b1a18; --raised: #2e2d2a; --hover: rgba(214,210,202,.045); --sel: rgba(214,210,202,.07);
+  --line: rgba(214,210,202,.09); --line-strong: rgba(214,210,202,.15); --grid: rgba(214,210,202,.08);
+  --ink: #d6d2ca; --strong: #f0ece5; --muted: #a29e96; --quiet: #76736d;
+  --accent: #8aa9ff; --s1: #8aa9ff; --s2: #6383d6; --s3: #48598c;
+  --ok: #86c99b; --ok-bg: rgba(134,201,155,.12); --warn: #e3b467; --warn-bg: rgba(227,180,103,.12); --neutral-bg: rgba(214,210,202,.08);
+  --pop: 0 1px 2px rgba(0,0,0,.25), 0 9px 26.5px rgba(0,0,0,.3); color-scheme: dark; --dv-d: rgba(0,0,0,.55); --dv-l: rgba(214,210,202,.075); --gv-d: rgba(214,210,202,.06); --gv-l: rgba(214,210,202,.2);
+}
+}
+:root[data-theme="dark"] {
+  --top: #181716; --frame: #232220; --panel: #232220; --card: #1b1a18; --raised: #2e2d2a; --hover: rgba(214,210,202,.045); --sel: rgba(214,210,202,.07);
+  --line: rgba(214,210,202,.09); --line-strong: rgba(214,210,202,.15); --grid: rgba(214,210,202,.08);
+  --ink: #d6d2ca; --strong: #f0ece5; --muted: #a29e96; --quiet: #76736d;
+  --accent: #8aa9ff; --s1: #8aa9ff; --s2: #6383d6; --s3: #48598c;
+  --ok: #86c99b; --ok-bg: rgba(134,201,155,.12); --warn: #e3b467; --warn-bg: rgba(227,180,103,.12); --neutral-bg: rgba(214,210,202,.08);
+  --pop: 0 1px 2px rgba(0,0,0,.25), 0 9px 26.5px rgba(0,0,0,.3); color-scheme: dark; --dv-d: rgba(0,0,0,.55); --dv-l: rgba(214,210,202,.075); --gv-d: rgba(214,210,202,.06); --gv-l: rgba(214,210,202,.2);
+}
+/* palette concept (mockup only): Onyx. Black and white bands like the stone, greys from its cool bands, and its sard brown-orange as the one accent */
+:root[data-palette="onyx"] {
+  --top: #e7e6e3; --frame: #f5f4f2; --panel: #f5f4f2; --card: #ecebe8; --raised: #e0dfdb; --hover: rgba(20,19,18,.045); --sel: rgba(20,19,18,.07);
+  --line: rgba(20,19,18,.11); --line-strong: rgba(20,19,18,.18); --grid: rgba(20,19,18,.09);
+  --ink: #2c2b2a; --strong: #121110; --muted: #66696c; --quiet: #96999c;
+  --accent: #a4561f; --s1: #1d1c1b; --s2: #75797d; --s3: #bfc2c5;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-palette="onyx"]:not([data-theme="light"]) {
+  --top: #090909; --frame: #121212; --panel: #121212; --card: #0c0c0c; --raised: #1e1e1d; --hover: rgba(232,230,226,.045); --sel: rgba(232,230,226,.075);
+  --line: rgba(232,230,226,.09); --line-strong: rgba(232,230,226,.16); --grid: rgba(232,230,226,.08);
+  --ink: #dcdcda; --strong: #f6f5f3; --muted: #9da1a5; --quiet: #6c6f72;
+  --accent: #d98b4f; --s1: #ecebe8; --s2: #8f959b; --s3: #464a4e;
+}
+}
+:root[data-palette="onyx"][data-theme="dark"] {
+  --top: #090909; --frame: #121212; --panel: #121212; --card: #0c0c0c; --raised: #1e1e1d; --hover: rgba(232,230,226,.045); --sel: rgba(232,230,226,.075);
+  --line: rgba(232,230,226,.09); --line-strong: rgba(232,230,226,.16); --grid: rgba(232,230,226,.08);
+  --ink: #dcdcda; --strong: #f6f5f3; --muted: #9da1a5; --quiet: #6c6f72;
+  --accent: #d98b4f; --s1: #ecebe8; --s2: #8f959b; --s3: #464a4e;
+}
+/* floating layout (after Messenger): the list on the page, the conversation and details as raised cards */
+:root { --fl: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fl: color-mix(in srgb, var(--panel) 93%, #fff); } }
+:root[data-theme="dark"] { --fl: color-mix(in srgb, var(--panel) 93%, #fff); }
+/* Daylight: a palette for clients, bright white cards and a friendly teal */
+:root[data-palette="day"] {
+  --top: #eef1f4; --frame: #f6f8fa; --panel: #f6f8fa; --card: #ffffff; --raised: #eceff3; --hover: rgba(17,24,39,.04); --sel: rgba(17,24,39,.065);
+  --line: rgba(17,24,39,.09); --line-strong: rgba(17,24,39,.15); --grid: rgba(17,24,39,.07);
+  --ink: #2a313c; --strong: #111827; --muted: #5d6673; --quiet: #8b939e;
+  --accent: #0d7d72; --s1: #0d7d72; --s2: #63b3aa; --s3: #cfe8e4;
+}
+@media (prefers-color-scheme: dark) {
+:root[data-palette="day"]:not([data-theme="light"]) {
+  --top: #0e1316; --frame: #151b1f; --panel: #151b1f; --card: #10161a; --raised: #1f272c; --hover: rgba(220,232,236,.045); --sel: rgba(220,232,236,.075);
+  --line: rgba(220,232,236,.09); --line-strong: rgba(220,232,236,.16); --grid: rgba(220,232,236,.08);
+  --ink: #d6dee2; --strong: #f2f6f7; --muted: #98a5ac; --quiet: #6b787f;
+  --accent: #4dc0b2; --s1: #4dc0b2; --s2: #2e8c83; --s3: #23504b;
+}
+}
+:root[data-palette="day"][data-theme="dark"] {
+  --top: #0e1316; --frame: #151b1f; --panel: #151b1f; --card: #10161a; --raised: #1f272c; --hover: rgba(220,232,236,.045); --sel: rgba(220,232,236,.075);
+  --line: rgba(220,232,236,.09); --line-strong: rgba(220,232,236,.16); --grid: rgba(220,232,236,.08);
+  --ink: #d6dee2; --strong: #f2f6f7; --muted: #98a5ac; --quiet: #6b787f;
+  --accent: #4dc0b2; --s1: #4dc0b2; --s2: #2e8c83; --s3: #23504b;
+}
+/* v41: light first. The Temple palette (warm greige, softer than white so long sessions are easy on the eyes) and the shell after Cartesia's:
+   a sidebar on the ground colour and one rounded sheet for the page; no top bar on desktop. Dividers in Temple are single hairlines, not grooves. */
+:root[data-palette="temple"] {
+  --top: #e9e4dd; --frame: #e9e4dd; --panel: #f4f1ec; --card: #f7f5f1; --raised: #e6e0d8; --hover: rgba(43,39,36,.045); --sel: rgba(43,39,36,.075);
+  --line: #e0d9d0; --line-strong: #d2cac0; --grid: rgba(43,39,36,.08);
+  --ink: #3a3531; --strong: #2b2724; --muted: #6f6862; --quiet: #8f877f;
+  --accent: #9a5a3c; --s1: #2b2724; --s2: #8f877f; --s3: #cfc8be;
+  --dv-d: #e0d9d0; --dv-l: transparent; --gv-d: #d2cac0; --gv-l: transparent; color-scheme: light;
+}
+:root[data-palette="temple"][data-theme="dark"] {
+  --top: #171614; --frame: #171614; --panel: #1f1d1b; --card: #23211f; --raised: #2d2a27; --hover: rgba(239,233,225,.045); --sel: rgba(239,233,225,.075);
+  --line: rgba(239,233,225,.09); --line-strong: rgba(239,233,225,.15); --grid: rgba(239,233,225,.07);
+  --ink: #d9d3cb; --strong: #efe9e1; --muted: #a39b92; --quiet: #7a736c;
+  --accent: #d08a63; --s1: #efe9e1; --s2: #8f877f; --s3: #4a4540;
+  --dv-d: rgba(239,233,225,.09); --dv-l: transparent; --gv-d: rgba(239,233,225,.15); --gv-l: transparent; color-scheme: dark;
+}
+:root[data-theme="dark"] { --bk-lift: rgba(0,0,0,.5); }
+/* the orb: a disc set into the sheet. Its two colours are the agent's own; colour patches drift inside it, a vignette and
+   inset shadows make the recess, a grain layer (drawn once on a canvas) gives it the texture, and a swirl plus a soft glow
+   sit behind it. */
+:root { --orb-hi: #ffffff; }
+:root[data-theme="dark"] { --orb-hi: #fff4e6; }
+/* The colour wash behind everything (--w1 to --w4), and the same colours as frosted glass shows them (--x: saturated by half). */
+html[data-glass="on"] {
+ --w1: color-mix(in srgb, var(--accent) 55%, transparent); --w2: color-mix(in srgb, var(--s1) 42%, transparent); --w3: color-mix(in srgb, #fff 34%, transparent); --w4: color-mix(in srgb, var(--accent) 26%, transparent);
+  --x1: var(--w1); --x2: var(--w2); --x4: var(--w4);
+  --gl-bg: color-mix(in srgb, var(--panel) 38%, transparent); --gl-edge: rgba(255,255,255,.8); --gl-hi: inset 0 1px 0 rgba(255,255,255,.75), inset 0 -1px 0 rgba(255,255,255,.18), 0 10px 34px rgba(60,45,30,.10); --gl-sheen: linear-gradient(135deg, rgba(255,255,255,.34), rgba(255,255,255,0) 26%, rgba(255,255,255,0) 74%, rgba(255,255,255,.12));
+  --gl-rim: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(255,255,255,.25), 0 0 0 1px rgba(84,58,38,.10); --gl-line: rgba(84,58,38,.13); --gl-line2: rgba(84,58,38,.22);
+  --gl-ev: rgba(255,255,255,.5); --gl-ev-h: rgba(255,255,255,.74); --gl-ev-q: rgba(255,255,255,.24); --gl-ev-edge: rgba(255,255,255,.8); --gl-ev-sh: 0 1px 2px rgba(84,58,38,.10); --gl-bar: rgba(255,255,255,.28);
+  --gl-ql: 24%; --gl-ml: 20%; --gl-ground: var(--frame); --gl-card: rgba(255,255,255,.36); --gl-card-edge: rgba(255,255,255,.6); --gl-well: rgba(255,255,255,.42); 
+}
+/* saturate(1.5) is a plain colour matrix, so applying it to each colour before they are laid over each other gives what the filter gave */
+@supports (color: rgb(from red r g b)) {
+html[data-glass="on"] {
+ --gl-ground: rgb(from var(--frame) calc(1.3935 * r - .3575 * g - .036 * b) calc(-.1065 * r + 1.1425 * g - .036 * b) calc(-.1065 * r - .3575 * g + 1.464 * b));
+  --x1: color-mix(in srgb, rgb(from var(--accent) calc(1.3935 * r - .3575 * g - .036 * b) calc(-.1065 * r + 1.1425 * g - .036 * b) calc(-.1065 * r - .3575 * g + 1.464 * b)) 55%, transparent); --x2: color-mix(in srgb, rgb(from var(--s1) calc(1.3935 * r - .3575 * g - .036 * b) calc(-.1065 * r + 1.1425 * g - .036 * b) calc(-.1065 * r - .3575 * g + 1.464 * b)) 42%, transparent); --x4: color-mix(in srgb, rgb(from var(--accent) calc(1.3935 * r - .3575 * g - .036 * b) calc(-.1065 * r + 1.1425 * g - .036 * b) calc(-.1065 * r - .3575 * g + 1.464 * b)) 26%, transparent); 
+}
+}
+html[data-glass="on"][data-theme="dark"] {
+ --w1: color-mix(in srgb, var(--accent) 62%, transparent); --w2: color-mix(in srgb, #7a8fa8 40%, transparent); --w3: color-mix(in srgb, #fff 14%, transparent); --w4: color-mix(in srgb, var(--accent) 30%, transparent);
+  --x1: color-mix(in srgb, rgb(from var(--accent) calc(1.3935 * r - .3575 * g - .036 * b) calc(-.1065 * r + 1.1425 * g - .036 * b) calc(-.1065 * r - .3575 * g + 1.464 * b)) 62%, transparent); --x2: color-mix(in srgb, rgb(from #7a8fa8 calc(1.3935 * r - .3575 * g - .036 * b) calc(-.1065 * r + 1.1425 * g - .036 * b) calc(-.1065 * r - .3575 * g + 1.464 * b)) 40%, transparent); --x4: color-mix(in srgb, rgb(from var(--accent) calc(1.3935 * r - .3575 * g - .036 * b) calc(-.1065 * r + 1.1425 * g - .036 * b) calc(-.1065 * r - .3575 * g + 1.464 * b)) 30%, transparent);
+  --gl-rim: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.04); --gl-line: rgba(255,255,255,.08); --gl-line2: rgba(255,255,255,.14);
+  --gl-ev: rgba(255,255,255,.085); --gl-ev-h: rgba(255,255,255,.14); --gl-ev-q: rgba(255,255,255,.04); --gl-ev-edge: rgba(255,255,255,.11); --gl-ev-sh: none; --gl-bar: rgba(255,255,255,.035);
+  --gl-ql: 18%; --gl-ml: 14%; --gl-bg: color-mix(in srgb, var(--panel) 58%, transparent); --gl-edge: rgba(255,255,255,.16); --gl-hi: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.04), 0 12px 36px rgba(0,0,0,.28); --gl-sheen: linear-gradient(135deg, rgba(255,255,255,.09), rgba(255,255,255,0) 26%, rgba(255,255,255,0) 74%, rgba(255,255,255,.03)); --gl-card: rgba(255,255,255,.045); --gl-card-edge: rgba(255,255,255,.1); --gl-well: rgba(0,0,0,.2); 
+}
+@media (prefers-color-scheme: dark) {
+html[data-glass="on"]:not([data-theme="light"]) {
+ --w1: color-mix(in srgb, var(--accent) 62%, transparent); --w2: color-mix(in srgb, #7a8fa8 40%, transparent); --w3: color-mix(in srgb, #fff 14%, transparent); --w4: color-mix(in srgb, var(--accent) 30%, transparent);
+  --x1: color-mix(in srgb, rgb(from var(--accent) calc(1.3935 * r - .3575 * g - .036 * b) calc(-.1065 * r + 1.1425 * g - .036 * b) calc(-.1065 * r - .3575 * g + 1.464 * b)) 62%, transparent); --x2: color-mix(in srgb, rgb(from #7a8fa8 calc(1.3935 * r - .3575 * g - .036 * b) calc(-.1065 * r + 1.1425 * g - .036 * b) calc(-.1065 * r - .3575 * g + 1.464 * b)) 40%, transparent); --x4: color-mix(in srgb, rgb(from var(--accent) calc(1.3935 * r - .3575 * g - .036 * b) calc(-.1065 * r + 1.1425 * g - .036 * b) calc(-.1065 * r - .3575 * g + 1.464 * b)) 30%, transparent);
+  --gl-rim: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.04); --gl-line: rgba(255,255,255,.08); --gl-line2: rgba(255,255,255,.14);
+  --gl-ev: rgba(255,255,255,.085); --gl-ev-h: rgba(255,255,255,.14); --gl-ev-q: rgba(255,255,255,.04); --gl-ev-edge: rgba(255,255,255,.11); --gl-ev-sh: none; --gl-bar: rgba(255,255,255,.035);
+  --gl-ql: 18%; --gl-ml: 14%; --gl-bg: color-mix(in srgb, var(--panel) 58%, transparent); --gl-edge: rgba(255,255,255,.16); --gl-hi: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.04), 0 12px 36px rgba(0,0,0,.28); --gl-sheen: linear-gradient(135deg, rgba(255,255,255,.09), rgba(255,255,255,0) 26%, rgba(255,255,255,0) 74%, rgba(255,255,255,.03)); --gl-card: rgba(255,255,255,.045); --gl-card-edge: rgba(255,255,255,.1); --gl-well: rgba(0,0,0,.2); 
+}
+}
+/* v80: quiet text on glass. Frost is lighter and warmer than the solid panel where the wash shows through (the top left most), and
+   the two quiet text colours lost about a quarter of their contrast there (quiet 3.6 to 2.8 on dark, 3.1 to 2.2 on light). They
+   move part of the way to the strong colour, by the amount that gives the solid contrast back at the brightest patch. The order
+   quiet < muted < strong holds. */
+html[data-glass="on"] { --quiet-gl: color-mix(in srgb, var(--strong) var(--gl-ql), var(--quiet)); --muted-gl: color-mix(in srgb, var(--strong) var(--gl-ml), var(--muted)); }
+/* the faces fade out under a bare arrow, at whichever end has more to scroll to */
+@property --mu { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --md { syntax: "<length>"; inherits: false; initial-value: 0px; }

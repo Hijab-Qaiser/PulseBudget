@@ -1,48 +1,32 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
-import { Check, ChevronDown, LoaderCircle, Minus, PackageCheck, RefreshCw, TriangleExclamationPoint, X } from 'lucide-react';
+import { Check, Minus, X } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
 import type { DeployResult, QnxInfo } from '../../api/types';
 import { useSystemStatus } from '../../context/SystemStatus';
 import { useToast } from '../../context/Toast';
 import { fmtDateTime, fmtNumber } from '../../lib/format';
 import { cx } from '../../lib/cx';
-import { Card } from '../ui/Card';
+import { Card, CardHeader } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Skeleton } from '../ui/States';
 
 type State = 'ok' | 'fail' | 'pending' | 'skip' | 'warn';
 
-function archLabel(machine: string | undefined, unameAll: string | null | undefined): string | null {
-  const proc = unameAll?.trim().split(/\s+/).pop();
-  if (!machine) return proc ?? null;
-  return proc && proc !== machine ? `${proc} (${machine})` : machine;
+const INK: Record<State, string> = { ok: 'text-ink', fail: 'text-bad', warn: 'text-warn', pending: 'text-muted', skip: 'text-quiet' };
+
+function Mark({ state }: { state: State }) {
+  const cls = cx('size-3.5 shrink-0', state === 'ok' ? 'text-ok' : INK[state]);
+  if (state === 'ok') return <Check className={cls} strokeWidth={2} aria-hidden />;
+  if (state === 'fail') return <X className={cls} strokeWidth={2} aria-hidden />;
+  return <Minus className={cls} strokeWidth={2} aria-hidden />;
 }
 
-const BEAD: Record<State, string> = {
-  ok: 'bg-mint text-white shadow-[0_0_0_4px_rgb(41_187_167/0.15)]',
-  fail: 'bg-rose text-white shadow-[0_0_0_4px_rgb(243_79_124/0.15)]',
-  warn: 'bg-gold text-plum',
-  pending: 'bg-sky text-white',
-  skip: 'bg-white text-subtle ring-1 ring-plum/15',
-};
-
-function BeadIcon({ state }: { state: State }) {
-  if (state === 'ok') return <Check className="size-3" strokeWidth={3.2} aria-hidden />;
-  if (state === 'fail') return <X className="size-3" strokeWidth={3.2} aria-hidden />;
-  if (state === 'pending') return <LoaderCircle className="size-3 animate-spin" aria-hidden />;
-  return <Minus className="size-3" strokeWidth={3} aria-hidden />;
-}
-
-function Row({ label, value, tone }: { label: string; value: ReactNode; tone: State }) {
+function Row({ label, value, tone = 'ok' }: { label: string; value: ReactNode; tone?: State }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
-      <span className="text-muted">{label}</span>
-      <span className={cx('inline-flex items-center gap-1.5 font-medium', tone === 'ok' ? 'text-mint-700' : tone === 'fail' ? 'text-rose-700' : tone === 'warn' ? 'text-gold-800' : tone === 'pending' ? 'text-sky-700' : 'text-subtle')}>
-        <span className={cx('size-1.5 rounded-full', tone === 'ok' ? 'bg-mint' : tone === 'fail' ? 'bg-rose' : tone === 'warn' ? 'bg-gold' : tone === 'pending' ? 'bg-sky' : 'bg-plum/20')} aria-hidden />
-        {value}
-      </span>
+    <div data-row className="flex items-center justify-between gap-3 border-b border-line py-2.5 text-[13.5px] last:border-b-0">
+      <dt className="text-muted">{label}</dt>
+      <dd className={cx('min-w-0 truncate text-right', INK[tone])}>{value}</dd>
     </div>
   );
 }
@@ -52,8 +36,7 @@ function Row({ label, value, tone }: { label: string; value: ReactNode; tone: St
  * the backend returned as true. Also hosts the environment actions (re-check,
  * deploy) so they live next to the state they change.
  */
-export function ConnectivityPanel({ delay = 0, className }: { delay?: number; className?: string }) {
-  const reduce = useReducedMotion();
+export function ConnectivityPanel({ className }: { className?: string }) {
   const toast = useToast();
   const { health, healthError, qnx, qnxError, qnxChecking, qnxLevel, checkQnx, refreshHealth } = useSystemStatus();
   const [info, setInfo] = useState<QnxInfo | null>(null);
@@ -86,7 +69,7 @@ export function ConnectivityPanel({ delay = 0, className }: { delay?: number; cl
   ];
   const passed = steps.filter((s) => s.state === 'ok').length;
   const failedStep = steps.find((s) => s.state === 'fail');
-  const headline = qnxChecking ? 'Checking…' : passed === 4 ? 'Verified link' : qnx && !configured ? 'Not configured' : failedStep ? `${failedStep.label} failed` : 'Not checked';
+  const headline = qnxChecking ? 'Checking…' : passed === 4 ? 'Verified' : qnx && !configured ? 'Not configured' : failedStep ? `${failedStep.label} failed` : 'Not checked';
   const diagnostics = qnx?.diagnostics.filter((d) => d.level !== 'info') ?? [];
 
   const deploy = async () => {
@@ -112,105 +95,79 @@ export function ConnectivityPanel({ delay = 0, className }: { delay?: number; cl
     { k: 'Target', v: configured ? `${qnx?.username ?? '?'}@${qnx?.host}:${qnx?.port}` : null },
     { k: 'Round trip', v: qnx?.round_trip_ms != null ? `${fmtNumber(qnx.round_trip_ms, 0)} ms` : null },
     { k: 'QNX version', v: shownInfo ? [shownInfo.uname.sysname, shownInfo.uname.release].filter(Boolean).join(' ') : connected && !info && !infoError ? <Skeleton className="h-4 w-20" /> : null },
-    { k: 'Architecture', v: shownInfo ? archLabel(shownInfo.uname.machine, qnx?.uname) : null },
-    { k: 'Local engine build', v: health ? (health.local_engine_built ? 'ready' : 'not built') : null },
     { k: 'Last checked', v: qnx ? fmtDateTime(qnx.checked_at) : null },
   ];
 
   return (
-    <Card surface="glass" delay={delay} className={cx('flex flex-col', className)} aria-label="System status">
-      <p className="eyebrow">QNX LINK · VERIFIED BY THE BACKEND</p>
-      <div className="mt-2 flex items-end justify-between gap-3">
-        <h2 className={cx('text-[26px] leading-tight font-bold tracking-[-0.035em]', passed === 4 ? 'text-plum' : failedStep ? 'text-rose-700' : 'text-plum/70')}>{headline}</h2>
-        {qnx?.round_trip_ms != null && <span className="numeral pb-1 text-[15px] text-muted">{fmtNumber(qnx.round_trip_ms, 0)}<span className="ml-0.5 font-mono text-[11px]">ms</span></span>}
-      </div>
-
-      {/* Chain of the four SSH checks */}
-      <ol className="relative mt-5 grid grid-cols-4" aria-label="Connection checks">
-        <span className="absolute top-[11px] right-[12.5%] left-[12.5%] h-[2px] rounded bg-plum/10" aria-hidden />
-        <motion.span
-          className="absolute top-[11px] left-[12.5%] h-[2px] origin-left rounded bg-gradient-to-r from-mint to-[#4fc9b8]"
-          style={{ width: '75%' }}
-          initial={reduce ? false : { scaleX: 0 }}
-          animate={{ scaleX: Math.max(0, passed - 1) / 3 }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.3 }}
-          aria-hidden
-        />
-        {steps.map((s) => (
-          <li key={s.label} className="relative flex flex-col items-center gap-2 text-center" title={`${s.label}: ${s.state === 'ok' ? 'passed' : s.state === 'fail' ? 'failed' : s.state === 'pending' ? 'checking' : 'not checked'}`}>
-            <span className={cx('grid size-6 place-items-center rounded-full', BEAD[s.state])}><BeadIcon state={s.state} /></span>
-            <span className={cx('text-[12px] font-medium', s.state === 'ok' ? 'text-plum' : s.state === 'fail' ? 'text-rose-700' : 'text-muted')}>{s.label}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="sr-only">{passed} of 4 checks passed</p>
-
-      <div className="mt-4 divide-y divide-plum/[0.07]">
-        <Row label="Backend API" tone={health ? (health.status === 'ok' ? 'ok' : 'warn') : healthError ? 'fail' : 'pending'} value={health ? (health.status === 'ok' ? `Online · v${health.version}` : 'Degraded') : healthError ? 'Unreachable' : 'Checking…'} />
-        <Row
-          label="Native engine"
-          tone={qnxChecking ? 'pending' : qnx?.engine_deployed ? 'ok' : qnx?.authenticated ? 'warn' : 'skip'}
-          value={qnxChecking ? 'Checking…' : qnx?.engine_deployed ? `Deployed · v${qnx.engine_version ?? '?'}` : qnx?.authenticated ? 'Not deployed' : 'Unavailable'}
-        />
-      </div>
-
-      {!qnx && qnxError && <p className="mt-3 rounded-xl bg-rose-50/90 px-3 py-2 text-[12.5px] text-rose-700" role="alert">Status check failed: {qnxError.message}</p>}
-      {qnx && !configured && (
-        <div className="mt-3 rounded-xl bg-gold-50/90 p-3 text-[12.5px] leading-relaxed text-plum ring-1 ring-gold/35">
-          <p className="font-semibold text-gold-800">No QNX guest configured</p>
-          <p className="mt-1 text-muted">
-            Set <code className="font-mono text-plum">PB_QNX_HOST</code>, <code className="font-mono text-plum">PB_QNX_USER</code> and <code className="font-mono text-plum">PB_SSH_KEY_PATH</code> in <code className="font-mono text-plum">backend/.env</code>.
-          </p>
-        </div>
-      )}
-      {diagnostics.length > 0 && (
-        <ul className="scroll-thin mt-3 max-h-36 space-y-1.5 overflow-y-auto" aria-label="Diagnostics">
-          {diagnostics.map((d, i) => (
-            <li key={`${d.code}-${i}`} className={cx('rounded-xl px-3 py-2 text-[12.5px] leading-snug', d.level === 'error' ? 'bg-rose-50/90' : 'bg-gold-50/90')}>
-              <span className="flex items-start gap-1.5">
-                <TriangleExclamationPoint className={cx('mt-0.5 size-3.5 shrink-0', d.level === 'error' ? 'text-rose-700' : 'text-gold-800')} aria-hidden />
-                <span><span className="font-medium text-plum">{d.message}</span>{d.hint && <span className="block text-muted">{d.hint}</span>}</span>
-              </span>
+    <Card flush className={cx('flex min-h-0 flex-col', className)} aria-label="System status">
+      <CardHeader
+        className="mb-0 px-5 pt-4 pb-3"
+        title="QNX link"
+        subtitle={<span className={failedStep ? 'text-bad' : undefined}>{headline}</span>}
+        action={
+          <>
+            <Button size="sm" variant="ghost" loading={qnxChecking} disabled={!health} onClick={() => { void refreshHealth(); void checkQnx(); }}>Re-check</Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={deploying}
+              disabled={!connected || busyElsewhere}
+              title={!connected ? 'Requires a verified QNX connection' : busyElsewhere ? 'Unavailable while an experiment runs' : 'Uploads only if the checksum differs'}
+              onClick={() => setConfirm(true)}
+            >
+              Deploy engine
+            </Button>
+          </>
+        }
+      />
+      <div className="scroll-thin scroll-fade min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+        {/* The four SSH checks, in the order the backend makes them. */}
+        <ol className="grid grid-cols-2 gap-x-4 gap-y-1.5 border-b border-line pb-2.5 sm:grid-cols-4" aria-label="Connection checks">
+          {steps.map((s) => (
+            <li key={s.label} data-row className={cx('flex items-center gap-1.5 text-[13.5px]', INK[s.state])} title={`${s.label}: ${s.state === 'ok' ? 'passed' : s.state === 'fail' ? 'failed' : s.state === 'pending' ? 'checking' : 'not checked'}`}>
+              <Mark state={s.state} />
+              {s.label}
             </li>
           ))}
-        </ul>
-      )}
+        </ol>
+        <p className="sr-only">{passed} of 4 checks passed</p>
 
-      <div className="mt-5 flex flex-wrap gap-2">
-        <Button size="sm" variant="secondary" icon={RefreshCw} loading={qnxChecking} disabled={!health} onClick={() => { void refreshHealth(); void checkQnx(); }}>Re-check</Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={PackageCheck}
-          loading={deploying}
-          disabled={!connected || busyElsewhere}
-          title={!connected ? 'Requires a verified QNX connection' : busyElsewhere ? 'Unavailable while an experiment runs' : 'Uploads only if the checksum differs'}
-          onClick={() => setConfirm(true)}
-        >
-          Deploy engine
-        </Button>
-      </div>
-      {deployResult && (
-        <p className="mt-3 text-[12.5px] text-mint-700" role="status">
-          {deployResult.uploaded ? 'Engine uploaded' : 'Engine already up to date'} · sha256 <span className="font-mono">{deployResult.sha256.slice(0, 12)}…</span>
-        </p>
-      )}
-      {deployError && <p className="mt-3 text-[12.5px] text-rose-700" role="alert">Deploy failed: {deployError.message}{deployError.hint ? ` · ${deployError.hint}` : ''}</p>}
+        {!qnx && qnxError && <p className="mt-2.5 rounded-ctl bg-bad-bg px-3 py-2 text-[13.5px] text-bad" role="alert">Status check failed: {qnxError.message}</p>}
+        {qnx && !configured && (
+          <div className="mt-2.5 rounded-ctl bg-warn-bg px-3 py-2 text-[13.5px] leading-relaxed">
+            <p className="font-semibold text-warn">No QNX guest configured</p>
+            <p className="mt-0.5 text-ink">
+              Set <code className="font-mono text-[13px]">PB_QNX_HOST</code>, <code className="font-mono text-[13px]">PB_QNX_USER</code> and <code className="font-mono text-[13px]">PB_SSH_KEY_PATH</code> in <code className="font-mono text-[13px]">backend/.env</code>.
+            </p>
+          </div>
+        )}
+        {diagnostics.length > 0 && (
+          <ul className="mt-2.5 space-y-1.5" aria-label="Diagnostics">
+            {diagnostics.map((d, i) => (
+              <li key={`${d.code}-${i}`} className={cx('rounded-ctl px-3 py-2 text-[13.5px] leading-snug', d.level === 'error' ? 'bg-bad-bg' : 'bg-warn-bg')}>
+                <span className={cx('font-medium', d.level === 'error' ? 'text-bad' : 'text-warn')}>{d.message}</span>
+                {d.hint && <span className="block text-ink">{d.hint}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {deployResult && (
+          <p className="mt-2.5 text-[13.5px] text-ok" role="status">
+            {deployResult.uploaded ? 'Engine uploaded' : 'Engine already up to date'} · sha256 <span className="font-mono text-[13px]">{deployResult.sha256.slice(0, 12)}…</span>
+          </p>
+        )}
+        {deployError && <p className="mt-2.5 text-[13.5px] text-bad" role="alert">Deploy failed: {deployError.message}{deployError.hint ? ` · ${deployError.hint}` : ''}</p>}
 
-      <details className="group mt-auto pt-4 [&_summary::-webkit-details-marker]:hidden">
-        <summary className="flex cursor-pointer items-center justify-between border-t border-plum/[0.07] pt-3 text-[13px] font-medium text-muted hover:text-plum">
-          Technical details
-          <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
-        </summary>
-        <dl className="mt-2 space-y-1.5">
-          {details.map(({ k, v }) => (
-            <div key={k} className="flex items-center justify-between gap-3 text-[12.5px]">
-              <dt className="text-muted">{k}</dt>
-              <dd className="truncate font-mono text-plum">{v ?? '—'}</dd>
-            </div>
-          ))}
+        <dl className="mt-1">
+          <Row label="Backend API" tone={health ? (health.status === 'ok' ? 'ok' : 'warn') : healthError ? 'fail' : 'pending'} value={health ? (health.status === 'ok' ? `Online · v${health.version}` : 'Degraded') : healthError ? 'Unreachable' : 'Checking…'} />
+          <Row
+            label="Native engine"
+            tone={qnxChecking ? 'pending' : qnx?.engine_deployed ? 'ok' : qnx?.authenticated ? 'warn' : 'skip'}
+            value={qnxChecking ? 'Checking…' : qnx?.engine_deployed ? `Deployed · v${qnx.engine_version ?? '?'}` : qnx?.authenticated ? 'Not deployed' : 'Unavailable'}
+          />
+          {details.map(({ k, v }) => <Row key={k} label={k} value={v ?? '—'} tone={v == null ? 'skip' : 'ok'} />)}
         </dl>
-      </details>
+      </div>
 
       <ConfirmDialog
         open={confirm}
@@ -222,7 +179,7 @@ export function ConnectivityPanel({ delay = 0, className }: { delay?: number; cl
         onConfirm={() => void deploy()}
         onClose={() => !deploying && setConfirm(false)}
       >
-        The locally built <span className="font-mono text-plum">pulsebudget_engine</span> is uploaded to the QNX guest over SFTP. The upload is skipped if the remote checksum already matches.
+        The locally built <span className="font-mono text-[13px] text-ink">pulsebudget_engine</span> is uploaded to the QNX guest over SFTP. The upload is skipped if the remote checksum already matches.
       </ConfirmDialog>
     </Card>
   );

@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { CircleStop, Cpu, Play, RotateCcw, Sparkles, TriangleExclamationPoint, X } from 'lucide-react';
 import { api, ApiError, fieldIssues } from '../api/client';
 import { isTerminal, type AdvisorReport, type ExecutionMode, type ExperimentConfig, type ExperimentRecord, type MetricsResponse, type Scenario } from '../api/types';
 import { initialStreamState } from '../api/useExperimentStream';
@@ -10,13 +9,13 @@ import { DEFAULT_CONFIG, configsEqual, toRequestConfig, validateConfig } from '.
 import { buildPatternPreview } from '../lib/patternPreview';
 import { eventToLog, type LogLine } from '../lib/logs';
 import { fmtMs } from '../lib/format';
-import { cx } from '../lib/cx';
-import { stagger } from '../lib/motion';
+import { leave, MK, mkStop, mkTo } from '../motion/kit';
+import { still } from '../motion/presence';
 import { useToast } from '../context/Toast';
-import { TopBar } from '../components/layout/TopBar';
-import { Card, CardHeader } from '../components/ui/Card';
+import { Divider, Page, PageHeader } from '../components/layout/Page';
+import { Card, SectionLabel } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { DataSourceBadge, Pill } from '../components/ui/Badges';
+import { DataSourceBadge } from '../components/ui/Badges';
 import { Segmented } from '../components/ui/Controls';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { ErrorState, Notice } from '../components/ui/States';
@@ -46,6 +45,75 @@ interface Keyed<T> {
 
 const asApiError = (e: unknown) => (e instanceof ApiError ? e : new ApiError(0, 'unknown', String(e)));
 const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError';
+
+type StageView = 'plan' | 'run';
+
+const swapParts = (root: HTMLElement | null) => (root ? Array.from(root.querySelectorAll('[data-swap]')) : []);
+const ARRIVE: Keyframe[] = [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }];
+
+/**
+ * No bare swaps: when the panel changes what it shows, the old view leaves
+ * first and quickly, then the new one arrives. Returns the view to render.
+ * A change of mind mid-leave turns round from where things are.
+ */
+function useSwap<T>(target: T, root: RefObject<HTMLElement | null>): T {
+  const [shown, setShown] = useState(target);
+  if (shown !== target && still()) setShown(target);
+  const leaving = useRef(false);
+
+  useEffect(() => {
+    const parts = swapParts(root.current);
+    if (shown === target) {
+      if (leaving.current) {
+        leaving.current = false;
+        parts.forEach((el) => mkTo(el, { opacity: '1', transform: 'none' }, { duration: MK.fade, easing: MK.out }));
+      }
+      return undefined;
+    }
+    let live = true;
+    leaving.current = true;
+    void leave(parts).then(() => {
+      if (!live) return;
+      leaving.current = false;
+      setShown(target);
+    });
+    return () => { live = false; };
+  }, [shown, target, root]);
+
+  const mountedOnce = useRef(false);
+  useLayoutEffect(() => {
+    if (!mountedOnce.current) { mountedOnce.current = true; return; }
+    if (still()) return;
+    swapParts(root.current).forEach((el) => {
+      mkStop(el);
+      el.animate(ARRIVE, { duration: 260, easing: MK.out, fill: 'backwards' });
+    });
+  }, [shown, root]);
+
+  return shown;
+}
+
+/** A section that joins a panel already on screen (the result of a run that just finished). */
+function Arrive({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (ref.current && !still()) ref.current.animate(ARRIVE, { duration: 260, easing: MK.out, fill: 'backwards' });
+  }, []);
+  return <div ref={ref} className={className}>{children}</div>;
+}
+
+/** Panel heading with its divider: it stays put while the panel's content scrolls under it. */
+function PanelHead({ title, subtitle, children, swap }: { title: string; subtitle?: ReactNode; children?: ReactNode; swap?: boolean }) {
+  return (
+    <div data-head className="flex min-h-[50px] shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line px-4 py-2.5">
+      <div data-swap={swap ? '' : undefined} className="flex min-w-0 flex-1 items-baseline gap-2.5">
+        <h2 className="shrink-0 text-[15px] leading-5 font-semibold text-strong">{title}</h2>
+        {subtitle && <p className="min-w-0 truncate text-[13px] text-muted">{subtitle}</p>}
+      </div>
+      {children && <div className="flex max-w-full flex-wrap items-center gap-x-3 gap-y-1.5">{children}</div>}
+    </div>
+  );
+}
 
 export function ExperimentLab() {
   const [params, setParams] = useSearchParams();
@@ -296,33 +364,47 @@ export function ExperimentLab() {
 
   const viewingFinished = !!runId && !active;
 
+  // --- what the run panel shows ----------------------------------------------------------
+  // It follows the run (schedule before, the run once there is one); the switch in its
+  // header overrides that for the run on screen.
+  const [pick, setPick] = useState<{ run: string | null; view: StageView } | null>(null);
+  const view: StageView = record ? (pick && pick.run === runId ? pick.view : 'run') : 'plan';
+  const stage = useRef<HTMLDivElement>(null);
+  const shown = useSwap(view, stage);
+  const bucket = preview
+    ? `Scheduled pulses per ${fmtMs(preview.binMs) === '0 ms' ? `${preview.binMs.toFixed(2)} ms` : fmtMs(preview.binMs)} bucket${preview.zoomed ? ` · first ${fmtMs(preview.windowMs)} of ${fmtMs(config.duration_ms)} shown` : ''}`
+    : 'Enter valid rate and duration values';
+
   return (
-    <>
-      <TopBar
-        eyebrow="02 — EXPERIMENT"
-        title="Experiment Lab"
-        description="Configure, run and monitor pulse stress experiments on the QNX guest."
-        dataSource={<DataSourceBadge source={record ? record.data_source : mode} />}
-        action={viewingFinished ? <Button variant="secondary" icon={X} onClick={closeRun}>Close run</Button> : undefined}
-      />
+    <Page fit>
+      <PageHeader title="Experiment Lab">
+        <Segmented<ExecutionMode>
+          label="Execution target"
+          value={mode}
+          disabled={formLocked}
+          onChange={setMode}
+          options={[
+            { value: 'qnx', label: 'Real QNX' },
+            {
+              value: 'synthetic_preview',
+              label: 'Synthetic preview',
+              disabled: !health?.synthetic_preview_enabled,
+              title: health?.synthetic_preview_enabled ? 'Simulated offline: never QNX data' : 'Disabled on the backend (PB_ENABLE_SYNTHETIC_PREVIEW=false)',
+            },
+          ]}
+        />
+        <Divider />
+        <Button variant="ghost" onClick={reset} disabled={formLocked || !modified} title="Restore the selected preset (or defaults)">Reset</Button>
+        {viewingFinished && <Button variant="secondary" onClick={closeRun}>Close run</Button>}
+        <Button variant="primary" onClick={() => void start()} disabled={!canStart} loading={submitting}>Start experiment</Button>
+      </PageHeader>
 
-      {incoming && !runId && (
-        <Notice tone="sky" className="mb-4" title={incoming.rerun ? 'Re-run prepared' : 'Advisor suggestion loaded'}>
-          {incoming.rerun
-            ? <>The configuration of “{incoming.rerun.name}” is loaded. Starting creates a <span className="font-semibold">new</span> experiment with fresh measurements; the original run is unchanged.</>
-            : <>The suggested parameters are applied to the configuration below. Review them, then start when ready. Nothing runs automatically.</>}
-        </Notice>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-6">
-        {/* Left: configuration ------------------------------------------------ */}
-        <div className="min-w-0 space-y-4 lg:col-span-7 lg:space-y-6 2xl:col-span-8">
-          <Card surface="open" aria-label="Scenario presets" delay={stagger(0)}>
-            <CardHeader
-              eyebrow="A — PRESET"
-              title="Choose a workload"
-              subtitle="Presets come from the backend. Selecting one fills the configuration; every parameter stays editable."
-            />
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 xl:grid-cols-2 xl:grid-rows-[minmax(0,1fr)]">
+        {/* Left: what to run -------------------------------------------------- */}
+        <Card id="lab-config" flush aria-label="Experiment configuration" className="flex scroll-mt-4 flex-col xl:min-h-0">
+          <PanelHead title="Configuration" subtitle={formLocked ? 'Locked while the experiment runs' : modified ? 'edited' : undefined} />
+          <div className="scroll-thin scroll-fade min-h-0 flex-1 p-4 xl:overflow-y-auto">
+            <SectionLabel>Preset</SectionLabel>
             <ScenarioPicker
               scenarios={scenarios}
               loading={scenariosLoading}
@@ -333,150 +415,135 @@ export function ExperimentLab() {
               onSelect={selectScenario}
               onRetry={retryScenarios}
             />
-            {scenarios[0]?.disclaimer && <p className="mt-3 text-[12px] text-subtle">{scenarios[0].disclaimer}</p>}
-          </Card>
-
-          <Card id="lab-config" className="scroll-mt-6" aria-label="Experiment configuration" delay={stagger(1)}>
-            <CardHeader
-              eyebrow="B — PARAMETERS"
-              title="Configuration"
-              subtitle={formLocked ? 'Locked while the experiment runs' : 'Ranges mirror the backend model; the server re-validates every request.'}
-              action={modified && !formLocked ? <Pill className="bg-coral-50 text-coral-700 ring-coral/20">edited</Pill> : undefined}
-            />
-            <ConfigForm
-              name={name}
-              onNameChange={setName}
-              config={config}
-              onChange={patch}
-              validation={validation}
-              serverErrors={serverErrors}
-              disabled={formLocked}
-            />
-          </Card>
-
-          <Card surface="glass" aria-label="Stress pattern preview" delay={stagger(2)}>
-            <CardHeader
-              eyebrow="C — SCHEDULE"
-              title="Stress pattern preview"
-              subtitle={preview ? `Scheduled pulses per ${fmtMs(preview.binMs) === '0 ms' ? `${preview.binMs.toFixed(2)} ms` : fmtMs(preview.binMs)} bucket${preview.zoomed ? ` · first ${fmtMs(preview.windowMs)} of ${fmtMs(config.duration_ms)} shown` : ''}` : 'Enter valid rate and duration values'}
-              action={<Pill className="bg-lavender-50 text-lavender-700 ring-lavender/20">configuration preview · not measured</Pill>}
-            />
-            <div className="h-[170px]">
-              {preview ? <PatternPreviewChart preview={preview} /> : <div className="grid h-full place-items-center text-xs text-muted">No preview for the current values.</div>}
-            </div>
-          </Card>
-        </div>
-
-        {/* Right: sticky run panel ------------------------------------------- */}
-        <div className="min-w-0 lg:col-span-5 2xl:col-span-4">
-          <Card
-            aria-label="Run controls"
-            delay={stagger(1)}
-            surface="glass"
-            tone={mode === 'synthetic_preview' ? 'gold' : undefined}
-            className="scroll-thin lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto"
-          >
-            <CardHeader eyebrow="D — RUN" title="Run on the guest" subtitle="One experiment at a time; nothing starts on its own." />
-
-            <div className="mb-4">
-              <p className="mb-1.5 text-[12.5px] font-semibold text-plum">Execution target</p>
-              <Segmented<ExecutionMode>
-                label="Execution target"
-                value={mode}
+            {scenarios[0]?.disclaimer && <p className="mt-2 text-[13px] leading-snug text-quiet">{scenarios[0].disclaimer}</p>}
+            <div className="mt-5 border-t border-line pt-5">
+              <ConfigForm
+                name={name}
+                onNameChange={setName}
+                config={config}
+                onChange={patch}
+                validation={validation}
+                serverErrors={serverErrors}
                 disabled={formLocked}
-                className="w-full"
-                onChange={setMode}
-                options={[
-                  { value: 'qnx', label: <><Cpu className="size-3.5" aria-hidden /> Real QNX</> },
-                  {
-                    value: 'synthetic_preview',
-                    label: <><Sparkles className="size-3.5" aria-hidden /> Synthetic preview</>,
-                    disabled: !health?.synthetic_preview_enabled,
-                    title: health?.synthetic_preview_enabled ? 'Simulated offline: never QNX data' : 'Disabled on the backend (PB_ENABLE_SYNTHETIC_PREVIEW=false)',
-                  },
-                ]}
               />
-              {mode === 'synthetic_preview' && (
-                <p className="mt-2 rounded-xl bg-gold-50 px-3 py-2 text-[12px] text-gold-800 ring-1 ring-gold/30 ring-inset" role="note">
-                  Synthetic preview simulates results without a QNX target. Results are labelled synthetic everywhere and are not measurements.
-                </p>
-              )}
             </div>
-
-            {mode === 'qnx' && health && qnxLevel !== 'connected' && (
-              <Notice
-                tone="rose"
-                role="status"
-                icon={TriangleExclamationPoint}
-                className="mb-4"
-                title={qnxLevel === 'not_configured' ? 'QNX guest not configured' : qnxLevel === 'disconnected' ? 'QNX guest disconnected' : 'Checking the QNX connection…'}
-                action={<Button size="sm" variant="secondary" loading={qnxChecking} onClick={() => void checkQnx()}>Check again</Button>}
-              >
-                Real experiments need a verified SSH connection to the guest. You can still prepare a configuration; starting stays disabled until the
-                backend confirms the connection. The Lab never falls back to synthetic data.
-              </Notice>
-            )}
-
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="primary" size="lg" icon={Play} className="col-span-2" onClick={() => void start()} disabled={!canStart} loading={submitting}>
-                Start Experiment
-              </Button>
-              <Button variant="danger" icon={CircleStop} onClick={() => setCancelOpen(true)} disabled={!active || submitting || !runId || cancelling}>
-                Cancel
-              </Button>
-              <Button variant="secondary" icon={RotateCcw} onClick={reset} disabled={formLocked || !modified} title="Restore the selected preset (or defaults)">
-                Reset
-              </Button>
-            </div>
-            {blockers.length > 0 && !active && (
-              <ul className="mt-3 space-y-1 text-[12px] text-muted" aria-label="Why starting is disabled">
-                {blockers.map((b) => <li key={b} className="flex items-start gap-2"><span className="mt-[7px] size-1 shrink-0 rounded-full bg-subtle" aria-hidden />{b}</li>)}
-              </ul>
-            )}
-            {submitError && (
-              <ErrorState
-                className="mt-3"
-                error={submitError}
-                title="Experiment not started"
-                action={activeIdFromConflict ? <Button size="sm" onClick={() => setParams({ run: activeIdFromConflict })}>Open the active experiment</Button> : undefined}
-              />
-            )}
-            {cancelError && <ErrorState className="mt-3" error={cancelError} title="Cancellation failed" />}
-            {recordError && <ErrorState className="mt-3" error={recordError} title="Could not load this experiment" />}
-
-            <div className="mt-5" />
-
-            <LiveMonitor
-              record={record}
-              status={status}
-              connection={stream.connection}
-              progress={stream.progress}
-              latest={stream.latestProgress}
-              final={metrics?.data?.measured ?? null}
-            />
-          </Card>
-        </div>
-      </div>
-
-      <div className={cx('mt-4 grid grid-cols-1 gap-4 lg:mt-6 lg:gap-6', finalRecord && '2xl:grid-cols-12')}>
-        {finalRecord && (
-          <div className="min-w-0 2xl:col-span-8">
-            <ResultPanel
-              record={finalRecord}
-              metrics={metrics?.data ?? null}
-              metricsError={metrics?.error ?? null}
-              metricsLoading={wantsResults && !metrics}
-              advisor={advisor?.data ?? null}
-              advisorError={advisor?.error ?? null}
-              advisorLoading={wantsResults && !advisor}
-              onApplySuggestion={applySuggestion}
-              applyDisabled={active}
-            />
           </div>
-        )}
-        <div className={cx('min-w-0', finalRecord && '2xl:col-span-4')}>
-          <LogConsole lines={logs} />
-        </div>
+        </Card>
+
+        {/* Right: the run. Schedule before it starts, then the run itself. ------ */}
+        <Card flush aria-label="Run" className="flex flex-col xl:min-h-0">
+          <div ref={stage} className="contents">
+            <PanelHead
+              swap
+              title={shown === 'plan' ? 'Schedule' : 'Run'}
+              subtitle={shown === 'plan' ? 'Configuration preview · not measured' : record ? `“${record.name}”` : undefined}
+            >
+              {record && shown === 'run' && <DataSourceBadge source={record.data_source} />}
+              {record && (
+                <Segmented<StageView>
+                  label="Run panel view"
+                  size="sm"
+                  value={view}
+                  onChange={(v) => setPick({ run: runId, view: v })}
+                  options={[{ value: 'plan', label: 'Schedule' }, { value: 'run', label: 'Run' }]}
+                />
+              )}
+              {/* Cancel lives here, away from Start, so a second click on Start can never land on it. */}
+              {active && runId && (
+                <Button size="sm" variant="danger" onClick={() => setCancelOpen(true)} disabled={submitting || cancelling}>Cancel</Button>
+              )}
+            </PanelHead>
+
+            <div className="scroll-thin scroll-fade flex min-h-0 flex-1 flex-col xl:overflow-y-auto">
+              <div className="shrink-0 space-y-3 px-4 pt-4 empty:hidden">
+                {incoming && !runId && (
+                  <Notice tone="plain" title={incoming.rerun ? 'Re-run prepared' : 'Advisor suggestion loaded'}>
+                    {incoming.rerun
+                      ? <>The configuration of “{incoming.rerun.name}” is loaded. Starting creates a <span className="font-semibold">new</span> experiment with fresh measurements; the original run is unchanged.</>
+                      : <>The suggested parameters are applied to the configuration. Review them, then start when ready. Nothing runs automatically.</>}
+                  </Notice>
+                )}
+                {mode === 'synthetic_preview' && (
+                  <Notice tone="warn" title="Synthetic preview">
+                    Synthetic preview simulates results without a QNX target. Results are labelled synthetic everywhere and are not measurements.
+                  </Notice>
+                )}
+                {mode === 'qnx' && health && qnxLevel !== 'connected' && (
+                  <Notice
+                    tone="bad"
+                    role="status"
+                    title={qnxLevel === 'not_configured' ? 'QNX guest not configured' : qnxLevel === 'disconnected' ? 'QNX guest disconnected' : 'Checking the QNX connection…'}
+                    action={<Button size="sm" variant="secondary" loading={qnxChecking} onClick={() => void checkQnx()}>Check again</Button>}
+                  >
+                    Real experiments need a verified SSH connection to the guest. You can still prepare a configuration; starting stays disabled until the
+                    backend confirms the connection. The Lab never falls back to synthetic data.
+                  </Notice>
+                )}
+                {blockers.length > 0 && !active && (
+                  <ul className="space-y-0.5 text-[13px] leading-snug text-muted" aria-label="Why starting is disabled">
+                    {blockers.map((b) => <li key={b}>{b}</li>)}
+                  </ul>
+                )}
+                {submitError && (
+                  <ErrorState
+                    error={submitError}
+                    title="Experiment not started"
+                    action={activeIdFromConflict ? <Button size="sm" onClick={() => setParams({ run: activeIdFromConflict })}>Open the active experiment</Button> : undefined}
+                  />
+                )}
+                {cancelError && <ErrorState error={cancelError} title="Cancellation failed" />}
+                {recordError && <ErrorState error={recordError} title="Could not load this experiment" />}
+              </div>
+
+              <div data-swap className="flex flex-1 flex-col">
+                {shown === 'plan' ? (
+                  <div className="flex flex-1 flex-col p-4">
+                    <div className="relative min-h-[220px] flex-1">
+                      <div className="absolute inset-0">
+                        {preview ? <PatternPreviewChart preview={preview} /> : <p className="grid h-full place-items-center text-[13.5px] text-muted">No preview for the current values.</p>}
+                      </div>
+                    </div>
+                    <p className="tabular mt-2 text-[13px] text-muted">{bucket}</p>
+                    {!record && (
+                      <div className="-mx-4 mt-4 border-t border-line px-4 pt-3.5">
+                        <LiveMonitor record={null} status={status} connection={stream.connection} progress={stream.progress} latest={stream.latestProgress} />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <div className="p-4">
+                      <LiveMonitor
+                        record={record}
+                        status={status}
+                        connection={stream.connection}
+                        progress={stream.progress}
+                        latest={stream.latestProgress}
+                        final={metrics?.data?.measured ?? null}
+                      />
+                    </div>
+                    {finalRecord && (
+                      <Arrive className="border-t border-line p-4">
+                        <ResultPanel
+                          record={finalRecord}
+                          metrics={metrics?.data ?? null}
+                          metricsError={metrics?.error ?? null}
+                          metricsLoading={wantsResults && !metrics}
+                          advisor={advisor?.data ?? null}
+                          advisorError={advisor?.error ?? null}
+                          advisorLoading={wantsResults && !advisor}
+                          onApplySuggestion={applySuggestion}
+                          applyDisabled={active}
+                        />
+                      </Arrive>
+                    )}
+                    <LogConsole lines={logs} className="border-t border-line p-4" />
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </Card>
       </div>
 
       <ConfirmDialog
@@ -488,8 +555,8 @@ export function ExperimentLab() {
         onClose={() => !cancelling && setCancelOpen(false)}
       >
         The engine on the guest receives SIGTERM, stops sending, drains briefly and still returns partial results. The final state is reported as
-        <span className="font-semibold text-plum"> cancelled</span>.
+        <span className="font-semibold text-strong"> cancelled</span>.
       </ConfirmDialog>
-    </>
+    </Page>
   );
 }

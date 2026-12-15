@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, Download, ExternalLink, FileJson, FileSpreadsheet, FileText } from 'lucide-react';
+import { ChevronDown, Download, ExternalLink } from 'lucide-react';
 import { api } from '../../api/client';
 import { useToast } from '../../context/Toast';
 import { cx } from '../../lib/cx';
 import { BUTTON_BASE, BUTTON_SIZE, BUTTON_VARIANT } from '../../lib/buttonStyles';
+import { usePresence } from '../../motion/presence';
+import { foldClose, foldOpen } from '../../motion/moves';
 
 /**
  * Report exports served by the backend (/api/reports). The HTML report opens
  * in a new tab; data files download. Nothing is generated in the browser.
+ * The menu folds open from the button it hangs from.
  */
 export function ReportMenu({ experimentId, hasResult, size = 'sm', align = 'right', label = 'Export', placement = 'down' }: {
   experimentId: string;
@@ -22,6 +24,9 @@ export function ReportMenu({ experimentId, hasResult, size = 'sm', align = 'righ
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const toast = useToast();
+  // The sheet hinges on the edge nearest its button.
+  const edge = placement === 'up' ? 'bottom' : 'top';
+  const { mounted, ref: menu } = usePresence<HTMLDivElement>(open, (el) => foldOpen(el, edge), (el) => foldClose(el, edge));
 
   useEffect(() => {
     if (!open) return undefined;
@@ -41,11 +46,11 @@ export function ReportMenu({ experimentId, hasResult, size = 'sm', align = 'righ
   }, [open]);
 
   const items = [
-    { key: 'html', icon: FileText, label: 'HTML report', hint: 'Opens in a new tab', href: api.reportUrl(experimentId, 'html'), newTab: true, enabled: true },
-    { key: 'json', icon: FileJson, label: 'JSON bundle', hint: 'Experiment, metrics, advisor, raw result', href: api.reportUrl(experimentId, 'json', { download: true }), enabled: true },
-    { key: 'summary', icon: FileSpreadsheet, label: 'CSV · summary', hint: 'One row of key measurements', href: api.reportUrl(experimentId, 'csv', { table: 'summary', download: true }), enabled: hasResult },
-    { key: 'intervals', icon: FileSpreadsheet, label: 'CSV · intervals', hint: 'Per-interval counters and latency', href: api.reportUrl(experimentId, 'csv', { table: 'intervals', download: true }), enabled: hasResult },
-    { key: 'samples', icon: FileSpreadsheet, label: 'CSV · samples', hint: 'Per-pulse send/receive offsets', href: api.reportUrl(experimentId, 'csv', { table: 'samples', download: true }), enabled: hasResult },
+    { key: 'html', label: 'HTML report', hint: 'Opens in a new tab', href: api.reportUrl(experimentId, 'html'), newTab: true, enabled: true },
+    { key: 'json', label: 'JSON bundle', hint: 'Experiment, metrics, advisor, raw result', href: api.reportUrl(experimentId, 'json', { download: true }), enabled: true },
+    { key: 'summary', label: 'CSV · summary', hint: 'One row of key measurements', href: api.reportUrl(experimentId, 'csv', { table: 'summary', download: true }), enabled: hasResult },
+    { key: 'intervals', label: 'CSV · intervals', hint: 'Per-interval counters and latency', href: api.reportUrl(experimentId, 'csv', { table: 'intervals', download: true }), enabled: hasResult },
+    { key: 'samples', label: 'CSV · samples', hint: 'Per-pulse send/receive offsets', href: api.reportUrl(experimentId, 'csv', { table: 'samples', download: true }), enabled: hasResult },
   ];
 
   return (
@@ -58,54 +63,48 @@ export function ReportMenu({ experimentId, hasResult, size = 'sm', align = 'righ
         onClick={() => setOpen((v) => !v)}
         className={cx(BUTTON_BASE, BUTTON_VARIANT.secondary, BUTTON_SIZE[size])}
       >
-        <Download className={size === 'sm' ? 'size-3.5' : 'size-4'} aria-hidden />
+        <Download className={size === 'sm' ? 'size-3.5' : 'size-4'} strokeWidth={1.75} aria-hidden />
         {label}
-        <ChevronDown className={cx('size-3.5 transition-transform', open && 'rotate-180')} aria-hidden />
+        <ChevronDown className={cx('size-3.5 text-quiet transition-transform', open && 'rotate-180')} strokeWidth={1.75} aria-hidden />
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="menu"
-            initial={{ opacity: 0, y: -4, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -2 }}
-            transition={{ duration: 0.14 }}
-            className={cx('absolute z-50 w-72 rounded-2xl bg-white/90 p-1.5 shadow-pop ring-1 ring-plum/[0.08] backdrop-blur-xl', placement === 'up' ? 'bottom-full mb-2 origin-bottom' : 'mt-2 origin-top', align === 'right' ? 'right-0' : 'left-0')}
-          >
-            {items.map((it) => {
-              const Icon = it.icon;
-              return it.enabled ? (
-                <a
-                  key={it.key}
-                  role="menuitem"
-                  href={it.href}
-                  target={it.newTab ? '_blank' : undefined}
-                  rel={it.newTab ? 'noreferrer' : undefined}
-                  onClick={() => {
-                    setOpen(false);
-                    if (!it.newTab) toast({ tone: 'info', title: `Downloading ${it.label}`, body: 'Generated by the backend from the stored result.' });
-                  }}
-                  className="flex items-start gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-plum/[0.04] focus-visible:bg-plum/[0.04]"
-                >
-                  <Icon className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-[13px] font-medium text-plum">{it.label}{it.newTab && <ExternalLink className="size-3 text-subtle" aria-hidden />}</span>
-                    <span className="block text-[12px] text-muted">{it.hint}</span>
-                  </span>
-                </a>
-              ) : (
-                <span key={it.key} role="menuitem" aria-disabled="true" className="flex cursor-not-allowed items-start gap-3 rounded-lg px-2.5 py-2 opacity-50">
-                  <Icon className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-medium text-plum">{it.label}</span>
-                    <span className="block text-[12px] text-muted">No engine result for this run</span>
-                  </span>
-                </span>
-              );
-            })}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {mounted && (
+        <div
+          ref={menu}
+          role="menu"
+          className={cx(
+            'absolute z-50 w-72 rounded-menu border border-line bg-sheet p-1 shadow-pop',
+            placement === 'up' ? 'bottom-full mb-1.5' : 'mt-1.5',
+            align === 'right' ? 'right-0' : 'left-0',
+          )}
+        >
+          {items.map((it) => it.enabled ? (
+            <a
+              key={it.key}
+              role="menuitem"
+              data-fold-row
+              href={it.href}
+              target={it.newTab ? '_blank' : undefined}
+              rel={it.newTab ? 'noreferrer' : undefined}
+              onClick={() => {
+                setOpen(false);
+                if (!it.newTab) toast({ tone: 'info', title: `Downloading ${it.label}`, body: 'Generated by the backend from the stored result.' });
+              }}
+              className="block rounded-[6px] px-2.5 py-1.5 text-left transition-colors hover:bg-hover focus-visible:bg-hover"
+            >
+              <span className="flex items-center gap-1.5 text-[14px] text-strong">
+                {it.label}
+                {it.newTab && <ExternalLink className="size-3 text-quiet" strokeWidth={1.75} aria-hidden />}
+              </span>
+              <span className="block text-[13px] text-muted">{it.hint}</span>
+            </a>
+          ) : (
+            <span key={it.key} role="menuitem" aria-disabled="true" data-fold-row className="block cursor-not-allowed rounded-[6px] px-2.5 py-1.5">
+              <span className="block text-[14px] text-quiet">{it.label}</span>
+              <span className="block text-[13px] text-quiet">No engine result for this run</span>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

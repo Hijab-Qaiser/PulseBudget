@@ -1,8 +1,9 @@
-import { Area, AreaChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { ProgressData } from '../../api/types';
 import { fmtCompact, fmtInt } from '../../lib/format';
+import { still } from '../../motion/presence';
 import { ChartTooltipCard } from './ChartTooltip';
-import { AXIS_TICK, CURSOR, GRID_STROKE, SERIES } from './chartTheme';
+import { AXIS_TICK, CHART_SURFACE, CURSOR, GRID_DASH, GRID_STROKE, SERIES } from './chartTheme';
 
 interface Pt {
   t: number;
@@ -22,23 +23,20 @@ function toPoints(progress: ProgressData[]): Pt[] {
   }));
 }
 
+const LINE = 1.75;
+
 /**
  * Cumulative sent vs received pulses from engine progress events (counters, not latency).
- * Sent OK is a filled area with a solid line; Received is a dashed line with point markers,
- * so both remain visible when every sent pulse has been received and the lines coincide.
+ * Sent OK is a solid line; Received is a dashed line with point markers, so both remain
+ * visible when every sent pulse has been received and the lines coincide.
  */
 export function LiveActivityChart({ progress }: { progress: ProgressData[] }) {
   const data = toPoints(progress);
+  const animate = !still();
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <ComposedChart data={data} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
-        <defs>
-          <linearGradient id="fill-sent" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor={SERIES.sent} stopOpacity={0.14} />
-            <stop offset="1" stopColor={SERIES.sent} stopOpacity={0.02} />
-          </linearGradient>
-        </defs>
-        <CartesianGrid stroke={GRID_STROKE} vertical={false} />
+      <LineChart data={data} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
+        <CartesianGrid stroke={GRID_STROKE} strokeDasharray={GRID_DASH} vertical={false} />
         <XAxis
           dataKey="t"
           type="number"
@@ -68,19 +66,20 @@ export function LiveActivityChart({ progress }: { progress: ProgressData[] }) {
             );
           }}
         />
-        <Area type="monotone" dataKey="sent_ok" name="Sent OK" stroke={SERIES.sent} strokeWidth={2} fill="url(#fill-sent)" isAnimationActive={false} />
+        <Line type="monotone" dataKey="sent_ok" name="Sent OK" stroke={SERIES.sent} strokeWidth={LINE} dot={false} activeDot={{ r: 3.5, stroke: CHART_SURFACE, strokeWidth: 1.5 }} isAnimationActive={animate} animationDuration={300} />
         <Line
           type="monotone"
           dataKey="received"
           name="Received"
           stroke={SERIES.received}
-          strokeWidth={2}
+          strokeWidth={LINE}
           strokeDasharray="5 4"
-          dot={{ r: 3, fill: SERIES.received, stroke: '#fff', strokeWidth: 1.5 }}
-          activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }}
-          isAnimationActive={false}
+          dot={{ r: 2.5, fill: SERIES.received, stroke: CHART_SURFACE, strokeWidth: 1.25 }}
+          activeDot={{ r: 3.5, stroke: CHART_SURFACE, strokeWidth: 1.5 }}
+          isAnimationActive={animate}
+          animationDuration={300}
         />
-      </ComposedChart>
+      </LineChart>
     </ResponsiveContainer>
   );
 }
@@ -90,13 +89,7 @@ export function OutstandingSparkline({ progress }: { progress: ProgressData[] })
   const data = toPoints(progress);
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={data} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
-        <defs>
-          <linearGradient id="fill-out" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor={SERIES.outstanding} stopOpacity={0.22} />
-            <stop offset="1" stopColor={SERIES.outstanding} stopOpacity={0.02} />
-          </linearGradient>
-        </defs>
+      <LineChart data={data} margin={{ top: 4, right: 2, bottom: 2, left: 2 }}>
         <XAxis dataKey="t" type="number" domain={[0, 'dataMax']} hide />
         <YAxis hide domain={[0, (max: number) => Math.max(1, max)]} />
         <Tooltip
@@ -107,8 +100,8 @@ export function OutstandingSparkline({ progress }: { progress: ProgressData[] })
             return <ChartTooltipCard title={`${p.t.toFixed(1)} s elapsed`} rows={[{ label: 'Outstanding (observed)', value: fmtInt(p.outstanding), color: SERIES.outstanding }]} />;
           }}
         />
-        <Area type="monotone" dataKey="outstanding" stroke={SERIES.outstanding} strokeWidth={1.75} fill="url(#fill-out)" isAnimationActive={false} />
-      </AreaChart>
+        <Line type="monotone" dataKey="outstanding" stroke={SERIES.outstanding} strokeWidth={1.5} dot={false} activeDot={{ r: 3, stroke: CHART_SURFACE, strokeWidth: 1.5 }} isAnimationActive={!still()} animationDuration={300} />
+      </LineChart>
     </ResponsiveContainer>
   );
 }

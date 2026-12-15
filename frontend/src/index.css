@@ -1,105 +1,209 @@
 @import 'tailwindcss';
+@import './styles/tokens.css';
 
 /* ------------------------------------------------------------------------
-   PulseBudget design tokens. Every colour, font, radius and shadow used by
-   components comes from here (Tailwind v4 CSS-first theme).
+   PulseBudget design tokens ("quiet power").
+   Palette, theme and Glass variables live in styles/tokens.css and switch on
+   <html data-palette data-theme>. The Tailwind names below only point at them,
+   so every utility follows the active palette and theme.
    ------------------------------------------------------------------------ */
 @theme static {
-  /* Surfaces & ink */
-  --color-pearl: #fbf7f3;
-  --color-cream: #fff5eb;
-  --color-cream-deep: #fbeadb;
-  --color-card: #ffffff;
-  --color-plum: #201a35;
-  --color-muted: #625b72;
-  --color-subtle: #8a8398;
-  --color-line: #ece2d7;
-  --color-line-soft: #f5ede5;
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
 
-  /* Brand accents (base) */
-  --color-rose: #f34f7c;
-  --color-coral: #ff817c;
-  --color-mint: #29bba7;
-  --color-sky: #439ce8;
-  --color-lavender: #8175ed;
-  --color-gold: #ffc34d;
+  /* Surfaces */
+  --color-ground: var(--frame);
+  --color-sheet: var(--panel);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-sel: var(--sel);
+  --color-neutral-bg: var(--neutral-bg);
 
-  /* Pastel tints for card backgrounds */
-  --color-rose-50: #fff0f4;
-  --color-rose-100: #ffe0e9;
-  --color-coral-50: #fff3f1;
-  --color-coral-100: #ffe3e0;
-  --color-mint-50: #e9f8f5;
-  --color-mint-100: #d2f1eb;
-  --color-sky-50: #edf5fd;
-  --color-sky-100: #d9eafb;
-  --color-lavender-50: #f2f0fe;
-  --color-lavender-100: #e4e0fc;
-  --color-gold-50: #fff8e8;
-  --color-gold-100: #ffefc7;
+  /* Lines */
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-grid: var(--grid);
 
-  /* Deep variants: text on pastel tints (all >= 4.5:1 on their tint) */
-  --color-rose-700: #b8224b;
-  --color-coral-700: #b5403b;
-  --color-mint-700: #0f7466;
-  --color-sky-700: #1b62a3;
-  --color-lavender-700: #4f40c4;
-  --color-gold-800: #805300;
+  /* The four text strengths and the one accent */
+  --color-strong: var(--strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-quiet: var(--quiet);
+  --color-accent: var(--accent);
 
-  /* Chart series (validated with the dataviz palette checks on #FFFFFF) */
-  --color-series-p50: #8175ed;
-  --color-series-p99: #f34f7c;
-  --color-series-sent: #2e86d6;
-  --color-series-received: #1fa391;
-  --color-outcome-ok: #1fa391;
-  --color-outcome-late: #e8a21a;
-  --color-outcome-unseen: #8175ed;
-  --color-outcome-failed: #d93a66;
+  /* Chart series */
+  --color-s1: var(--s1);
+  --color-s2: var(--s2);
+  --color-s3: var(--s3);
 
-  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  /* States (text on their own tint) */
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+
+  --font-sans: 'Hanken Grotesk Variable', 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 
-  --radius-card: 1.25rem;
-  --radius-tile: 0.875rem;
+  /* Radii: controls, menus and toasts, panels, windows */
+  --radius-ctl: 7px;
+  --radius-menu: 10px;
+  --radius-panel: 10px;
+  --radius-window: 12px;
+  --radius-sheet: 14px;
 
-  --shadow-card: 0 1px 2px rgb(32 26 53 / 0.04), 0 2px 8px -4px rgb(32 26 53 / 0.05);
-  --shadow-lift: 0 1px 2px rgb(32 26 53 / 0.05), 0 12px 32px -16px rgb(32 26 53 / 0.18);
-  --shadow-glow: 0 1px 2px rgb(184 34 75 / 0.25), 0 4px 12px -6px rgb(243 79 124 / 0.45);
-  --shadow-pop: 0 4px 12px -2px rgb(32 26 53 / 0.08), 0 24px 48px -16px rgb(32 26 53 / 0.22);
-  --shadow-float: 0 1px 1px rgb(55 36 92 / 0.04), 0 8px 20px -10px rgb(55 36 92 / 0.18), 0 32px 64px -32px rgb(55 36 92 / 0.32);
-  --radius-panel: 1.75rem;
+  /* Shadows are for things that float: menus, toasts, windows. */
+  --shadow-pop: var(--pop);
 
-  --animate-pulse-dot: pulse-dot 1.8s ease-in-out infinite;
-  --animate-shimmer: shimmer 1.6s linear infinite;
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
 
-  @keyframes pulse-dot {
-    0%, 100% { transform: scale(1); opacity: 1; }
-    50% { transform: scale(1.9); opacity: 0; }
+  --animate-skeleton: skeleton 1.4s ease-in-out infinite;
+  --animate-tip: tip-in 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-slide: slide 1.4s ease-in-out infinite;
+
+  @keyframes skeleton {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
   }
-  @keyframes shimmer {
-    0% { background-position: -400px 0; }
-    100% { background-position: 400px 0; }
+  @keyframes tip-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
+  @keyframes slide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(300%); }
+  }
+}
+
+/* Temple, tuned for legibility: the secondary inks are darker (muted 7:1, quiet
+   4.6:1 on a panel), panels sit lighter than the sheet, and hairlines are firmer. */
+:root[data-palette='temple'] {
+  --panel: #f1ede7;
+  --card: #fcfbf9;
+  --ink: #2f2b27;
+  --strong: #1c1917;
+  --muted: #58514a;
+  --quiet: #736b63;
+  --line: #d9d1c6;
+  --line-strong: #bfb5a8;
+  --dv-d: #d9d1c6;
+  --gv-d: #bfb5a8;
+  --s1: #1c1917;
+  --s2: #857c73;
+  --accent: #8f4a2c;
+  --warn: #8a5208;
+}
+:root[data-palette='temple'][data-theme='dark'] {
+  --panel: #1b1a18;
+  --card: #262422;
+  --ink: #e6e0d8;
+  --strong: #faf6f0;
+  --muted: #bcb4aa;
+  --quiet: #968e85;
+  --line: rgba(239, 233, 225, 0.13);
+  --line-strong: rgba(239, 233, 225, 0.24);
+  --dv-d: rgba(239, 233, 225, 0.13);
+  --gv-d: rgba(239, 233, 225, 0.24);
+  --s1: #faf6f0;
+  --s2: #9d958c;
+  --accent: #e09a72;
+  --warn: #ecbc6c;
+}
+
+/* Tokens the Ornyx set does not carry: failure ink, and three more series
+   colours for comparing up to six runs (earth tones that sit with Temple). */
+:root {
+  --bad: #a3382c;
+  --bad-bg: rgba(163, 56, 44, 0.09);
+  --s4: #4f6d7a;
+  --s5: #7d7a3c;
+  --s6: #7a4e6b;
+  --scrim: rgba(43, 39, 36, 0.22);
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fcfbf9' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5'/%3E%3C/svg%3E");
+  --dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fcfbf9' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 6h6'/%3E%3C/svg%3E");
+}
+:root[data-theme='dark'] {
+  --bad: #e8998b;
+  --bad-bg: rgba(232, 153, 139, 0.12);
+  --s4: #8fb3c2;
+  --s5: #bdb96a;
+  --s6: #c08fb0;
+  --scrim: rgba(0, 0, 0, 0.42);
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%231b1a18' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5'/%3E%3C/svg%3E");
+  --dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%231b1a18' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 6h6'/%3E%3C/svg%3E");
 }
 
 @layer base {
   html {
-    color-scheme: light;
+    background: var(--frame);
   }
   body {
-    @apply bg-pearl font-sans text-plum antialiased;
-    font-feature-settings: 'cv11', 'ss01';
+    @apply bg-ground font-sans text-ink antialiased;
+    font-size: 14.5px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
   }
   h1, h2, h3, h4 {
-    @apply font-display;
+    @apply text-strong;
   }
   :focus-visible {
-    outline: 2px solid var(--color-rose);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--color-rose-100);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Form controls are drawn by us, never by the browser. */
+  input[type='checkbox'] {
+    appearance: none;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 4.5px;
+    background: var(--card) center / 12px 12px no-repeat;
+    cursor: pointer;
+    transition: background-color 150ms cubic-bezier(0, 0, 0.2, 1), border-color 150ms cubic-bezier(0, 0, 0.2, 1);
+  }
+  input[type='checkbox']:hover:not(:disabled) {
+    border-color: var(--muted);
+  }
+  input[type='checkbox']:checked,
+  input[type='checkbox']:indeterminate {
+    border-color: var(--strong);
+    background-color: var(--strong);
+    background-image: var(--check);
+  }
+  input[type='checkbox']:indeterminate {
+    background-image: var(--dash);
+  }
+  input[type='checkbox']:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  input[type='number'] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
   }
 }
 
@@ -107,267 +211,137 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
-  .bg-brand-gradient {
-    background-image: linear-gradient(120deg, var(--color-coral) 0%, var(--color-rose) 100%);
-  }
-  /* Primary action: near-solid rose with a faint vertical sheen. */
-  .bg-brand-solid {
-    background-image: linear-gradient(135deg, #ff8a7f 0%, #f34f7c 48%, #d9468f 100%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -2px 6px rgb(160 30 90 / 0.25), 0 1px 2px rgb(184 34 75 / 0.3), 0 10px 22px -10px rgb(243 79 124 / 0.75);
-  }
-  .bg-brand-solid:hover:not(:disabled) {
-    background-image: linear-gradient(135deg, #ff7f74 0%, #ef4374 48%, #cf3c86 100%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -2px 6px rgb(160 30 90 / 0.25), 0 1px 2px rgb(184 34 75 / 0.3), 0 14px 26px -10px rgb(243 79 124 / 0.85);
-  }
-  .text-brand-gradient {
-    background-image: linear-gradient(100deg, #ff7a78 0%, var(--color-rose) 70%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .bg-data-gradient {
-    background-image: linear-gradient(120deg, var(--color-mint) 0%, var(--color-sky) 50%, var(--color-lavender) 100%);
-  }
-  .skeleton {
-    background: linear-gradient(90deg, rgb(32 26 53 / 0.05) 0px, rgb(255 255 255 / 0.7) 120px, rgb(32 26 53 / 0.05) 240px);
-    background-size: 800px 100%;
-    @apply animate-shimmer rounded-lg;
-  }
-  /* Selected feature card: a slowly moving brand-gradient border (static under reduced motion). */
-  .pb-selected {
-    border-color: transparent !important;
-    background:
-      linear-gradient(#fffafb, #fffafb) padding-box,
-      linear-gradient(110deg, #ff817c, #f34f7c, #8175ed, #f34f7c, #ff817c) border-box;
-    background-size: 100% 100%, 300% 100%;
-    animation: pb-border 8s linear infinite;
-  }
-  @keyframes pb-border {
-    to { background-position: 0 0, 300% 0; }
-  }
-  .scroll-thin {
-    scrollbar-width: thin;
-    scrollbar-color: var(--color-line) transparent;
+
+  /* A panel on the sheet: hairline edge, no shadow. */
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--card);
   }
 
-  /* Range input: a precise instrument slider (gradient fill, glass thumb). */
+  /* One rounded rectangle cut into pieces: each piece draws the hairline to its
+     right and below (in the 1px gap); the outer edge clips the last ones. */
+  .stat-strip > * {
+    box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line);
+  }
+
+  /* Scrollbars: no track, a faint thumb. */
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  .skeleton {
+    background: var(--sel);
+    border-radius: 6px;
+    animation: var(--animate-skeleton);
+  }
+
+  /* Rolling numbers: each character sits in its own clipped slot. */
+  .roll-slot {
+    display: inline-block;
+    position: relative;
+    overflow: clip;
+  }
+  .roll-slot > span {
+    display: inline-block;
+  }
+  .roll-ghost {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+
+  /* Range input: a hairline track, a plain round thumb. */
   .pb-range {
     -webkit-appearance: none;
     appearance: none;
-    height: 1.75rem;
+    height: 1.5rem;
     background: transparent;
     cursor: pointer;
   }
   .pb-range:disabled { cursor: not-allowed; opacity: 0.5; }
   .pb-range::-webkit-slider-runnable-track {
-    height: 6px;
+    height: 3px;
     border-radius: 999px;
-    background:
-      linear-gradient(90deg, #ff8f88, var(--color-rose) 60%, #b06be8) 0 / var(--fill, 0%) 100% no-repeat,
-      rgb(32 26 53 / 0.08);
-    box-shadow: inset 0 1px 1px rgb(32 26 53 / 0.08);
+    background: linear-gradient(var(--strong), var(--strong)) 0 / var(--fill, 0%) 100% no-repeat, var(--line-strong);
   }
-  .pb-range::-moz-range-track { height: 6px; border-radius: 999px; background: rgb(32 26 53 / 0.08); }
-  .pb-range::-moz-range-progress { height: 6px; border-radius: 999px; background: linear-gradient(90deg, #ff8f88, var(--color-rose)); }
+  .pb-range::-moz-range-track { height: 3px; border-radius: 999px; background: var(--line-strong); }
+  .pb-range::-moz-range-progress { height: 3px; border-radius: 999px; background: var(--strong); }
   .pb-range::-webkit-slider-thumb {
     -webkit-appearance: none;
-    margin-top: -8px;
-    width: 22px;
-    height: 22px;
+    margin-top: -6px;
+    width: 15px;
+    height: 15px;
     border-radius: 999px;
-    background: radial-gradient(circle at 35% 30%, #fff 0 45%, #fdf1f5 100%);
-    border: 1px solid rgb(243 79 124 / 0.35);
-    box-shadow: 0 0 0 4px rgb(243 79 124 / 0.12), 0 2px 6px rgb(55 36 92 / 0.25);
-    transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 180ms ease;
+    background: var(--panel);
+    border: 1.5px solid var(--strong);
+    transition: transform 150ms cubic-bezier(0.2, 0, 0, 1);
   }
   .pb-range::-moz-range-thumb {
-    width: 20px; height: 20px; border-radius: 999px; background: #fff;
-    border: 1px solid rgb(243 79 124 / 0.35);
-    box-shadow: 0 0 0 4px rgb(243 79 124 / 0.12), 0 2px 6px rgb(55 36 92 / 0.25);
+    width: 13px; height: 13px; border-radius: 999px; background: var(--panel);
+    border: 1.5px solid var(--strong);
   }
-  .pb-range:hover::-webkit-slider-thumb { transform: scale(1.08); }
-  .pb-range:active::-webkit-slider-thumb { transform: scale(0.94); box-shadow: 0 0 0 7px rgb(243 79 124 / 0.16), 0 1px 3px rgb(55 36 92 / 0.25); }
+  .pb-range:active::-webkit-slider-thumb { transform: scale(1.12); }
   .pb-range:focus-visible { outline: none; }
-  .pb-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px rgb(243 79 124 / 0.28), 0 2px 6px rgb(55 36 92 / 0.25); }
-  /* On ink surfaces (replay player): light track, white fill. */
-  .pb-range--inverse::-webkit-slider-runnable-track {
-    background: linear-gradient(90deg, #ffd1dc, #fff) 0 / var(--fill, 0%) 100% no-repeat, rgb(255 255 255 / 0.18);
-    box-shadow: none;
-  }
-  .pb-range--inverse::-moz-range-track { background: rgb(255 255 255 / 0.18); }
-  .pb-range--inverse::-moz-range-progress { background: #fff; }
-  .pb-range--inverse::-webkit-slider-thumb { border-color: #fff; box-shadow: 0 0 0 4px rgb(255 255 255 / 0.18), 0 2px 6px rgb(0 0 0 / 0.25); }
-
-  /* ---------------------------------------------------------------------
-     Liquid glass. Three surfaces, used deliberately:
-       .glass        composition panels (frosted, lets the light fields through)
-       .glass-solid  data panels: tables, charts, dense text (near-opaque for contrast)
-       .glass-ink    the signature violet surface (hero metrics, advisor), sparingly
-     --------------------------------------------------------------------- */
-  .glass, .glass-solid, .glass-ink {
-    position: relative;
-    isolation: isolate;
-    border-radius: var(--radius-panel);
-  }
-  .glass {
-    background: linear-gradient(150deg, rgb(255 255 255 / 0.70) 0%, rgb(255 255 255 / 0.42) 100%);
-    -webkit-backdrop-filter: blur(22px) saturate(165%);
-    backdrop-filter: blur(22px) saturate(165%);
-    border: 1px solid rgb(255 255 255 / 0.75);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 0 0 1px rgb(255 255 255 / 0.12), var(--shadow-float);
-  }
-  .glass-solid {
-    background: linear-gradient(170deg, rgb(255 255 255 / 0.9) 0%, rgb(255 255 255 / 0.8) 100%);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    backdrop-filter: blur(18px) saturate(140%);
-    border: 1px solid rgb(255 255 255 / 0.9);
-    box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgb(55 36 92 / 0.04), var(--shadow-float);
-  }
-  .glass-ink {
-    color: #fff;
-    background:
-      radial-gradient(120% 90% at 100% 0%, rgb(255 143 136 / 0.55) 0%, transparent 55%),
-      radial-gradient(90% 80% at 0% 100%, rgb(64 196 180 / 0.35) 0%, transparent 60%),
-      linear-gradient(145deg, #3d2fa8 0%, #5b45d6 45%, #8a4fd0 100%);
-    border: 1px solid rgb(255 255 255 / 0.22);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 2px 4px rgb(61 47 168 / 0.2), 0 30px 60px -28px rgb(61 47 168 / 0.6);
-  }
-  /* Pointer-following highlight (set --mx/--my from usePointerLight). */
-  .glass-sheen::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    z-index: -1;
-    background: radial-gradient(420px circle at var(--mx, 30%) var(--my, -20%), rgb(255 255 255 / 0.55), transparent 55%);
-    opacity: var(--sheen, 0.6);
-    transition: opacity 300ms ease;
-  }
-  .glass-ink.glass-sheen::before {
-    background: radial-gradient(380px circle at var(--mx, 70%) var(--my, -10%), rgb(255 255 255 / 0.22), transparent 55%);
-  }
-  /* A hairline of light along the top edge. */
-  .edge-light::after {
-    content: '';
-    position: absolute;
-    left: 12%; right: 12%; top: -1px;
-    height: 1px;
-    pointer-events: none;
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.95), transparent);
-  }
-
-  /* Physically responsive press: a quick squash with spring release. */
-  .press {
-    transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, box-shadow 160ms ease, color 160ms ease, border-color 160ms ease, opacity 160ms ease;
-  }
-  .press:active:not(:disabled) { transform: scale(0.965); transition-duration: 90ms; }
-
-  /* Eyebrow: mono index + label (write labels in title case; units never go here). */
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    color: var(--color-subtle);
-  }
-
-  /* Display numerals with tightened tracking. */
-  .numeral {
-    font-family: var(--font-display);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.035em;
-    font-weight: 650;
-  }
+  .pb-range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .pb-range:focus-visible::-moz-range-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 
-/* ------------------------------------------------------------------------
-   Ambient background: light fields that drift slowly and shift per page.
-   Pure transform/opacity animation; static under reduced motion.
-   ------------------------------------------------------------------------ */
-.pb-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: -10;
-  overflow: hidden;
-  pointer-events: none;
-  background:
-    radial-gradient(120% 80% at 50% 0%, #fffdfb 0%, transparent 60%),
-    linear-gradient(180deg, #fbf7f3 0%, #f8f1ec 100%);
-}
-.pb-field {
-  position: absolute;
-  width: 62vmax;
-  height: 62vmax;
-  border-radius: 50%;
-  transition: transform 1400ms cubic-bezier(0.22, 1, 0.36, 1), opacity 1400ms ease;
-  will-change: transform;
-}
-.pb-field > span {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  animation: pb-drift var(--drift, 34s) ease-in-out infinite alternate;
-}
-@keyframes pb-drift {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(4vmax, -3vmax, 0) scale(1.08); }
-  100% { transform: translate3d(-3vmax, 2vmax, 0) scale(0.96); }
-}
-.pb-field--lavender > span { background: radial-gradient(circle, rgb(167 150 255 / 0.42) 0%, rgb(167 150 255 / 0.14) 38%, transparent 66%); }
-.pb-field--blush > span { background: radial-gradient(circle, rgb(255 160 186 / 0.42) 0%, rgb(255 160 186 / 0.14) 38%, transparent 66%); --drift: 41s; }
-.pb-field--teal > span { background: radial-gradient(circle, rgb(110 214 198 / 0.32) 0%, rgb(110 214 198 / 0.1) 40%, transparent 66%); --drift: 47s; }
-.pb-field--peach > span { background: radial-gradient(circle, rgb(255 196 150 / 0.34) 0%, rgb(255 196 150 / 0.1) 40%, transparent 66%); --drift: 38s; }
-
-/* Per-page lighting: fields re-arrange when the active screen changes. */
-.pb-backdrop .pb-field--lavender { transform: translate(-18vmax, -26vmax); }
-.pb-backdrop .pb-field--blush { transform: translate(58vw, -20vmax); }
-.pb-backdrop .pb-field--teal { transform: translate(40vw, 52vh); }
-.pb-backdrop .pb-field--peach { transform: translate(-22vmax, 48vh); opacity: 0.7; }
-
-.pb-backdrop[data-page='lab'] .pb-field--lavender { transform: translate(52vw, -28vmax); }
-.pb-backdrop[data-page='lab'] .pb-field--blush { transform: translate(-20vmax, -14vmax); }
-.pb-backdrop[data-page='lab'] .pb-field--teal { transform: translate(64vw, 40vh); opacity: 1; }
-.pb-backdrop[data-page='lab'] .pb-field--peach { transform: translate(-10vmax, 62vh); opacity: 0.5; }
-
-.pb-backdrop[data-page='analytics'] .pb-field--lavender { transform: translate(18vw, -30vmax); opacity: 1; }
-.pb-backdrop[data-page='analytics'] .pb-field--blush { transform: translate(66vw, 30vh); }
-.pb-backdrop[data-page='analytics'] .pb-field--teal { transform: translate(-24vmax, 30vh); }
-.pb-backdrop[data-page='analytics'] .pb-field--peach { transform: translate(40vw, 80vh); opacity: 0.4; }
-
-.pb-backdrop[data-page='vault'] .pb-field--lavender { transform: translate(-26vmax, 20vh); }
-.pb-backdrop[data-page='vault'] .pb-field--blush { transform: translate(30vw, -34vmax); opacity: 0.85; }
-.pb-backdrop[data-page='vault'] .pb-field--teal { transform: translate(70vw, -10vmax); }
-.pb-backdrop[data-page='vault'] .pb-field--peach { transform: translate(50vw, 64vh); opacity: 0.8; }
-
-/* Fine film grain over everything (static, very low contrast). */
-.pb-grain {
-  position: fixed;
-  inset: 0;
-  z-index: -5;
-  pointer-events: none;
-  opacity: 0.05;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.15 0 0 0 0 0.3 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+/* Scrolling areas fade at the edge where there is more (scroll-driven; plain where unsupported). */
+@supports (animation-timeline: scroll()) {
+  .scroll-fade {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--mu), #000 calc(100% - var(--md)), transparent);
+    animation: fade-up linear both, fade-down linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0 28px, calc(100% - 28px) 100%;
+  }
+  @keyframes fade-up { from { --mu: 0px; } to { --mu: 28px; } }
+  @keyframes fade-down { from { --md: 28px; } to { --md: 0px; } }
 }
 
-/* 3D page stage: the outgoing and incoming screens share one grid cell. */
-.pb-stage {
-  display: grid;
-  perspective: 2200px;
-  perspective-origin: 50% 20%;
+/* The page goes soft behind a window: one blur on the page itself, never a live backdrop-filter. */
+.app-shell {
+  transition: filter 420ms cubic-bezier(0.22, 1, 0.36, 1) 40ms;
 }
-.pb-stage > * {
-  grid-area: 1 / 1;
-  min-width: 0;
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
+html[data-soft] .app-shell {
+  filter: blur(13px);
 }
 
+/* Theme reveal: the new look opens in a circle from the control pressed.
+   Every transition is off for the length of the switch so nothing flickers. */
+html[data-theme-switch] *,
+html[data-theme-switch] *::before,
+html[data-theme-switch] *::after {
+  transition: none !important;
+}
+html[data-theme-switch]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-theme-switch]::view-transition-new(root) {
+  animation: theme-reveal 300ms cubic-bezier(0.2, 0, 0, 1);
+  mix-blend-mode: normal;
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--rx, 50%) var(--ry, 50%)); }
+  to { clip-path: circle(var(--rr, 150vmax) at var(--rx, 50%) var(--ry, 50%)); }
+}
+
+/* Reduced motion: the system setting, unless the user chose Full; or an explicit Reduced. */
+html[data-motion='reduce'] *,
+html[data-motion='reduce'] *::before,
+html[data-motion='reduce'] *::after {
+  transition: none !important;
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+}
 @media (prefers-reduced-motion: reduce) {
-  .pb-field, .pb-field > span { animation: none !important; transition: none !important; }
-  *, *::before, *::after {
+  html:not([data-motion='full']) *,
+  html:not([data-motion='full']) *::before,
+  html:not([data-motion='full']) *::after {
+    transition: none !important;
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
   }
 }

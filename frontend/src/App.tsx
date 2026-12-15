@@ -1,6 +1,5 @@
 import { lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, type Location } from 'react-router-dom';
-import { MotionConfig } from 'framer-motion';
 import { SystemStatusProvider } from './context/SystemStatus';
 import { AppShell } from './components/layout/AppShell';
 
@@ -10,8 +9,6 @@ const ExperimentLab = lazy(() => import('./pages/ExperimentLab').then((m) => ({ 
 const Analytics = lazy(() => import('./pages/Analytics').then((m) => ({ default: m.Analytics })));
 const Vault = lazy(() => import('./pages/Vault').then((m) => ({ default: m.Vault })));
 
-// Each screen renders its own <Routes location> so the outgoing screen keeps the
-// location it was showing while the 3D transition plays.
 const renderRoutes = (location: Location) => (
   <Routes location={location}>
     <Route index element={<CommandCentre />} />
@@ -28,12 +25,10 @@ export function AppRoutes() {
 
 export function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <SystemStatusProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
-      </SystemStatusProvider>
-    </MotionConfig>
+    <SystemStatusProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </SystemStatusProvider>
   );
 }

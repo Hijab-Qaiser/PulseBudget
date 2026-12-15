@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BarChart3, ChevronDown, History, Repeat, Trash2, TriangleExclamationPoint } from 'lucide-react';
+import { BarChart3, ChevronDown, Repeat, Trash2 } from 'lucide-react';
 import { api, ApiError } from '../../api/client';
 import { isTerminal, type AdvisorReport, type ExperimentRecord } from '../../api/types';
 import { endToEndRatio, isPartialRecord, SOURCE_LABEL, wallClockMs } from '../../lib/experiments';
@@ -13,10 +13,36 @@ import { Button } from '../ui/Button';
 import { DataSourceBadge, PartialBadge, StatusBadge } from '../ui/Badges';
 import { SectionLabel } from '../ui/Card';
 import { Notice } from '../ui/States';
+import { Divider } from '../layout/Page';
 import { ReportMenu } from '../analytics/ReportMenu';
+import { MK, leave } from '../../motion/kit';
+import { usePresence } from '../../motion/presence';
 import { ReplayPanel } from './ReplayPanel';
 
-const SEVERITY_DOT = { high: 'bg-rose', medium: 'bg-coral', low: 'bg-gold', info: 'bg-sky' } as const;
+/** Key/value rows split by hairlines. */
+function Rows({ rows, columns }: { rows: [string, ReactNode][]; columns?: boolean }) {
+  return (
+    <dl className={cx('grid grid-cols-1 gap-x-8 text-[13.5px]', columns && 'sm:grid-cols-2')}>
+      {rows.map(([k, v]) => (
+        <div key={k} className="flex items-baseline justify-between gap-3 border-b border-line py-[7px]">
+          <dt className="shrink-0 text-muted">{k}</dt>
+          <dd className="tabular min-w-0 truncate text-right text-strong">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The recorded timeline opens under its switch and leaves quickly. */
+function ReplayReveal({ open, experimentId }: { open: boolean; experimentId: string }) {
+  const { mounted, ref } = usePresence<HTMLDivElement>(
+    open,
+    (el) => { el.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: MK.out, fill: 'backwards' }); },
+    (el) => leave([el]),
+  );
+  if (!mounted) return null;
+  return <div ref={ref} className="pt-2"><ReplayPanel experimentId={experimentId} /></div>;
+}
 
 export function ExperimentDrawer({ record, onClose, onDelete }: {
   record: ExperimentRecord | null;
@@ -62,7 +88,8 @@ export function ExperimentDrawer({ record, onClose, onDelete }: {
             {r.has_result && <Button variant="primary" icon={BarChart3} onClick={() => navigate(`/analytics?id=${r.id}`)}>View analytics</Button>}
             <Button variant="secondary" icon={Repeat} onClick={rerun} title="Opens the Lab pre-filled; starting creates a new experiment">Re-run</Button>
             <ReportMenu experimentId={r.id} hasResult={r.has_result} size="md" align="right" label="Reports" placement="up" />
-            <Button variant="ghost" icon={Trash2} className="ml-auto text-rose-700 hover:bg-rose-50" onClick={() => onDelete(r)} disabled={active} title={active ? 'Active experiments cannot be deleted' : undefined}>
+            {/* Far from the row that opened this window, so a double click cannot land on it. */}
+            <Button variant="danger" icon={Trash2} className="ml-auto" onClick={() => onDelete(r)} disabled={active} title={active ? 'Active experiments cannot be deleted' : undefined}>
               Delete
             </Button>
           </div>
@@ -70,24 +97,27 @@ export function ExperimentDrawer({ record, onClose, onDelete }: {
       }
     >
       {r && (
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={r.status} />
-            {isPartialRecord(r) && <PartialBadge />}
-            <DataSourceBadge source={r.data_source} />
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            {[
+              <StatusBadge key="status" status={r.status} />,
+              isPartialRecord(r) && <PartialBadge key="partial" />,
+              <DataSourceBadge key="source" source={r.data_source} />,
+            ].filter(Boolean).map((el, i) => <Fragment key={i}>{i > 0 && <Divider className="h-3.5" />}{el}</Fragment>)}
           </div>
 
           {isPartialRecord(r) && <PartialResultNotice record={r} />}
           {r.error && (
-            <Notice tone="rose" role="alert" title={r.error.message}>
-              <span className="font-mono text-[12px]">{r.error.code}</span>
+            <Notice tone="bad" role="alert" title={r.error.message}>
+              <span className="font-mono text-[13px]">{r.error.code}</span>
             </Notice>
           )}
 
           <section>
             <SectionLabel>Measurements</SectionLabel>
             {r.summary ? (
-              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              // One surface cut into pieces by hairlines (the StatStrip look, kept as a <dl>).
+              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-3">
                 {[
                   ['P50', fmtUs(r.summary.latency_p50_us)],
                   ['P99', fmtUs(r.summary.latency_p99_us)],
@@ -99,21 +129,22 @@ export function ExperimentDrawer({ record, onClose, onDelete }: {
                   ['End-to-end · of attempted', fmtPct(endToEndRatio(r.summary), 2)],
                   ['Send failures', fmtInt(r.summary.send_failed)],
                 ].map(([k, v]) => (
-                  <div key={k} className="rounded-tile border border-line-soft bg-cream/50 px-3 py-2.5">
-                    <dt className="text-[12px] text-muted">{k}</dt>
-                    <dd className="tabular mt-0.5 font-mono text-[15px] font-semibold text-plum">{v}</dd>
+                  <div key={k} className="relative min-w-0 bg-card px-3.5 py-3 last:col-span-2 sm:last:col-span-1">
+                    <dt className="truncate text-[13px] text-muted">{k}</dt>
+                    <dd className="tabular mt-0.5 text-[15px] leading-6 font-semibold text-strong">{v}</dd>
                   </div>
                 ))}
               </dl>
             ) : (
-              <p className="text-[13px] text-muted">No engine result was recorded for this experiment.</p>
+              <p className="text-[13.5px] text-muted">No engine result was recorded for this experiment.</p>
             )}
           </section>
 
           <section>
-            <SectionLabel>Configuration</SectionLabel>
-            <dl className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-              {[
+            <SectionLabel className="mb-0.5">Configuration</SectionLabel>
+            <Rows
+              columns
+              rows={[
                 ['Pattern', PATTERN_LABEL[r.config.pattern] ?? r.config.pattern],
                 ['Rate', fmtRate(r.config.rate)],
                 ['Duration', fmtMs(r.config.duration_ms)],
@@ -124,50 +155,47 @@ export function ExperimentDrawer({ record, onClose, onDelete }: {
                 ['Interval', fmtMs(r.config.interval_ms)],
                 ['Execution', SOURCE_LABEL[r.data_source]],
                 ['Scenario', r.scenario_id ?? 'Custom'],
-              ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-3 border-b border-line-soft py-1.5 text-[13px]">
-                  <dt className="text-muted">{k}</dt>
-                  <dd className="tabular truncate text-right font-medium text-plum">{v}</dd>
-                </div>
-              ))}
-            </dl>
+              ]}
+            />
           </section>
 
           <section>
-            <SectionLabel>Timeline</SectionLabel>
-            <ol className="space-y-1.5 text-[13px]">
-              <li className="flex justify-between gap-3"><span className="text-muted">Created</span><span className="tabular text-plum">{fmtDateTime(r.created_at)}</span></li>
-              <li className="flex justify-between gap-3"><span className="text-muted">Started</span><span className="tabular text-plum">{fmtDateTime(r.started_at)}</span></li>
-              <li className="flex justify-between gap-3"><span className="text-muted">Finished</span><span className="tabular text-plum">{fmtDateTime(r.finished_at)}</span></li>
-              <li className="flex justify-between gap-3"><span className="text-muted">Wall-clock</span><span className="tabular text-plum">{fmtMs(wallClockMs(r))}</span></li>
-              {r.engine_version && <li className="flex justify-between gap-3"><span className="text-muted">Engine</span><span className="font-mono text-plum">{r.engine_version} · exit {r.engine_exit_code ?? '—'}</span></li>}
-            </ol>
+            <SectionLabel className="mb-0.5">Timeline</SectionLabel>
+            <Rows
+              rows={[
+                ['Created', fmtDateTime(r.created_at)],
+                ['Started', fmtDateTime(r.started_at)],
+                ['Finished', fmtDateTime(r.finished_at)],
+                ['Wall-clock', fmtMs(wallClockMs(r))],
+                ...(r.engine_version ? [['Engine', <span key="engine" className="font-mono text-[13px]">{r.engine_version} · exit {r.engine_exit_code ?? '—'}</span>] as [string, ReactNode]] : []),
+              ]}
+            />
           </section>
 
           {r.warnings.length > 0 && (
             <section>
               <SectionLabel>Warnings</SectionLabel>
               <ul className="space-y-1">
-                {r.warnings.map((w) => <li key={w} className="flex items-start gap-1.5 text-[12.5px] text-gold-800"><TriangleExclamationPoint className="mt-0.5 size-3.5 shrink-0" aria-hidden />{w}</li>)}
+                {r.warnings.map((w) => <li key={w} className="text-[13.5px] leading-snug text-warn">{w}</li>)}
               </ul>
             </section>
           )}
 
           {r.has_result && (
             <section>
-              <SectionLabel>Advisor summary</SectionLabel>
+              <SectionLabel className="mb-0.5">Advisor summary</SectionLabel>
               {!adv ? (
-                <p className="text-[13px] text-muted">Loading rule-based recommendations…</p>
+                <p className="text-[13.5px] text-muted">Loading rule-based recommendations…</p>
               ) : adv.error || !adv.data ? (
-                <p className="text-[13px] text-muted">Advisor unavailable{adv.error ? `: ${adv.error.message}` : ''}.</p>
+                <p className="text-[13.5px] text-muted">Advisor unavailable{adv.error ? `: ${adv.error.message}` : ''}.</p>
               ) : adv.data.recommendations.length === 0 ? (
-                <p className="text-[13px] text-muted">No recommendations for this run.</p>
+                <p className="text-[13.5px] text-muted">No recommendations for this run.</p>
               ) : (
-                <ul className="space-y-1.5">
+                <ul className="text-[13.5px]">
                   {adv.data.recommendations.slice(0, 3).map((rec) => (
-                    <li key={rec.id} className="flex items-start gap-2 text-[13px] text-plum">
-                      <span className={cx('mt-[7px] size-1.5 shrink-0 rounded-full', SEVERITY_DOT[rec.severity])} aria-hidden />
-                      <span><span className="font-medium">{rec.title}</span> <span className="text-[12px] text-subtle capitalize">· {rec.severity}</span></span>
+                    <li key={rec.id} className="flex items-baseline justify-between gap-3 border-b border-line py-[7px]">
+                      <span className="min-w-0 text-strong">{rec.title}</span>
+                      <span className={cx('shrink-0 capitalize', rec.severity === 'high' ? 'text-bad' : rec.severity === 'medium' ? 'text-warn' : 'text-muted')}>{rec.severity}</span>
                     </li>
                   ))}
                 </ul>
@@ -181,12 +209,12 @@ export function ExperimentDrawer({ record, onClose, onDelete }: {
                 type="button"
                 aria-expanded={showReplay}
                 onClick={() => setReplayFor(showReplay ? null : r.id)}
-                className="flex w-full items-center justify-between gap-3 rounded-tile border border-line px-4 py-3 text-left text-[13.5px] font-medium text-plum transition-colors hover:bg-plum/[0.02]"
+                className="-mx-2 flex h-[33px] w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-ctl px-2 text-left text-[13.5px] font-medium text-strong transition-colors hover:bg-hover"
               >
-                <span className="flex items-center gap-2"><History className="size-4 text-lavender-700" aria-hidden /> Replay recorded timeline</span>
-                <ChevronDown className={cx('size-4 text-subtle transition-transform', showReplay && 'rotate-180')} aria-hidden />
+                Replay recorded timeline
+                <ChevronDown className={cx('size-4 text-quiet transition-transform', showReplay && 'rotate-180')} strokeWidth={1.75} aria-hidden />
               </button>
-              {showReplay && <div className="mt-3"><ReplayPanel experimentId={r.id} /></div>}
+              <ReplayReveal open={showReplay} experimentId={r.id} />
             </section>
           )}
         </div>

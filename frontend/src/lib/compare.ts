@@ -22,11 +22,11 @@ export const METRIC_META: Record<string, { label: string; format: (v: number | n
 export const metricLabel = (key: string) => METRIC_META[key]?.label ?? key;
 export const metricFormat = (key: string, v: number | null) => (METRIC_META[key] ? METRIC_META[key].format(v) : v === null ? '—' : String(v));
 
-export const VERDICT: Record<Verdict, { label: string; cls: string; dot: string }> = {
-  improvement: { label: 'Better', cls: 'bg-mint-50 text-mint-700 ring-mint/25', dot: 'bg-mint' },
-  regression: { label: 'Worse', cls: 'bg-rose-50 text-rose-700 ring-rose/25', dot: 'bg-rose' },
-  unchanged: { label: 'Within tolerance', cls: 'bg-plum/[0.04] text-muted ring-plum/10', dot: 'bg-subtle' },
-  not_comparable: { label: 'Not comparable', cls: 'bg-gold-50 text-gold-800 ring-gold/30', dot: 'bg-gold' },
+export const VERDICT: Record<Verdict, { label: string }> = {
+  improvement: { label: 'Better' },
+  regression: { label: 'Worse' },
+  unchanged: { label: 'Within tolerance' },
+  not_comparable: { label: 'Not comparable' },
 };
 
 /** Signed percent text for a delta, or null when the backend gives none. */
