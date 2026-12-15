@@ -23,7 +23,12 @@ and turn every run into evidence that can be compared, reviewed and acted on.
 <br>
 
 <p align="center">
-  <img src="docs/media/hero.gif" alt="The PulseBudget Command Centre loading: the QNX status changes from checking to connected while a heartbeat trace animates across the overview panel" width="100%">
+  <img src="docs/media/hero.gif" alt="The PulseBudget Command Centre: P99 latency against its deadline, delivery, the latency chart per experiment with a run being selected, recent experiments and the verified QNX link" width="100%">
+</p>
+
+<p align="center">
+  <b><a href="https://uzainahmed-pulsebudget.hf.space">Live demo</a></b> · a QNX 8.0 guest, the backend and the dashboard in one container.<br>
+  <sub>The guest CPU is emulated on that host, so its latencies are higher and noisier than on virtualised hardware. It sleeps when idle; the first visit takes a few minutes to wake and measure a baseline set.</sub>
 </p>
 
 > [!NOTE]
@@ -51,6 +56,7 @@ A web interface covers the full workflow, from configuration to comparison and e
 | **Native measurement engine** | C++17, cross-compiled with QNX SDP 8.0. Constant, burst and ramp schedules with exact per-pulse target times; send and receive timestamps on `CLOCK_MONOTONIC`; optional private pulse pools with an explicit exhaustion event. |
 | **Bounded execution** | Hard limits on rate, duration and pulse count, preallocated storage, an outstanding-pulse cap, an `EAGAIN` abort and a watchdog. Cancellation sends `SIGTERM` and keeps the partial result. |
 | **Remote orchestration** | SSH with host-key verification, checksum-based deployment, one experiment at a time, and progress streamed to the browser over Server-Sent Events. |
+| **Pulse budget sweep** | One action runs real experiments at rising rates (1k to 100k pulses/s) and stops at the first that drops a pulse, rejects a send or lets P99 cross the deadline. The highest passing rate is the pulse budget shown on the Command Centre; every step is a stored run. |
 | **Analytics** | Latency histogram with percentile markers, percentile and deadline analysis, per-interval latency, delivery accounting and side-by-side comparison of runs. |
 | **Smart Advisor** | Thirteen deterministic, versioned rules. Every recommendation states its evidence, reasoning and limitations, and follow-up experiments are proposed by bisecting between the highest passing and lowest failing rates of comparable runs. |
 | **Experiment Vault and reporting** | Searchable, filterable history with comparison and deletion; exports as a standalone HTML report, JSON, or CSV (summary, per-interval and per-pulse samples). |
@@ -234,6 +240,12 @@ never presented as QNX measurements.
 | [docs/ADVISOR.md](docs/ADVISOR.md) | Advisor rules, thresholds and the definition of comparable runs |
 | [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) | Reproducible experiment procedure and scenario presets |
 | [frontend/README.md](frontend/README.md) | Web interface setup, configuration, tests and data-labelling rules |
+
+## Deployment
+
+`deploy/space/` runs the whole project in one container: QEMU boots a QNX guest, the backend serves the API and the
+built frontend on one port, and a baseline set of real runs is measured at startup. See
+[`deploy/space/README.md`](deploy/space/README.md).
 
 ## Project status
 

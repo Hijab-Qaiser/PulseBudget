@@ -61,6 +61,12 @@ function Shell({ renderRoutes }: { renderRoutes: (location: Location) => ReactNo
             <Button size="sm" variant="secondary" onClick={() => void refreshHealth()}>Retry</Button>
           </div>
         )}
+        {(health?.environment_note || health?.startup_status) && (
+          <p role="status" className="border-b border-line px-5 py-2 text-[13px] text-muted">
+            {health.startup_status && <span className="mr-3 font-medium text-ink">{health.startup_status}</span>}
+            {health.environment_note}
+          </p>
+        )}
         <div ref={sheet} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
           <Suspense fallback={<PageFallback />}>
             <div key={location.pathname} className="h-full">{renderRoutes(location)}</div>

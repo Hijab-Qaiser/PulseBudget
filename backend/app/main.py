@@ -5,14 +5,18 @@ Run (from backend/):  python -m uvicorn app.main:app --host 127.0.0.1 --port 800
 
 from __future__ import annotations
 
+import base64
+import binascii
 import logging
+import secrets
 from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import Settings, get_settings
@@ -82,8 +86,40 @@ def create_app(settings: Optional[Settings] = None, services: Optional[Services]
         log.exception("unhandled error")
         return _error(500, "internal_error", "internal server error")
 
+    if settings.access_password:
+        expected = settings.access_password.encode()
+
+        @app.middleware("http")
+        async def _basic_auth(request: Request, call_next):
+            header = request.headers.get("authorization", "")
+            if header.lower().startswith("basic "):
+                try:
+                    _, _, password = base64.b64decode(header[6:], validate=True).partition(b":")
+                except (binascii.Error, ValueError):
+                    password = b""
+                if secrets.compare_digest(password, expected):
+                    return await call_next(request)
+            return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="PulseBudget"'})
+
     for r in (health.router, qnx.router, tests.router, compare.router, scenarios.router, reports.router):
         app.include_router(r)
+
+    dist = settings.frontend_dist
+    if dist and (dist / "index.html").is_file():
+        if (dist / "assets").is_dir():
+            app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+        root = dist.resolve()
+
+        # Client-side routes (/lab, /vault, ...) get index.html; unknown /api paths stay 404 JSON.
+        @app.get("/{path:path}", include_in_schema=False)
+        async def _spa(path: str):
+            if path.startswith("api/"):
+                return _error(404, "http_error", "Not Found")
+            target = (root / path).resolve()
+            if path and target.is_file() and root in target.parents:
+                return FileResponse(target)
+            return FileResponse(root / "index.html")
+
     return app
 
 
